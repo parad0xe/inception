@@ -1,0 +1,37 @@
+name: inception
+
+services:
+  mariadb:
+    build: requirements/mariadb
+    image: mariadb:inception-1.0.0
+    container_name: mariadb
+    environment:
+      MARIADB_DATABASE: ${MARIADB_DATABASE}
+      MARIADB_USER_NAME: ${MARIADB_USER_NAME}
+    volumes:
+      - mariadb_data:/var/lib/mysql
+    secrets:
+      - mariadb_user_pass
+      - mariadb_root_pass
+    restart: unless-stopped
+    networks:
+      - inception
+
+
+volumes:
+  mariadb_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${HOME:?HOME must be set in env}/data/mariadb
+
+networks:
+  inception:
+    driver: bridge
+
+secrets:
+  mariadb_user_pass:
+    file: ../secrets/db_user_pass.txt
+  mariadb_root_pass:
+    file: ../secrets/db_root_pass.txt
