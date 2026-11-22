@@ -26,6 +26,35 @@ services:
     networks:
       - inception
 
+  wordpress:
+    build:
+      context: requirements/wordpress
+      additional_contexts:
+        shared: shared
+    image: wordpress:inception-1.0.0
+    container_name: wordpress
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    environment:
+      DOMAIN_NAME: ${DOMAIN_NAME}
+      MARIADB_DATABASE: ${MARIADB_DATABASE}
+      MARIADB_USER_NAME: ${MARIADB_USER_NAME}
+      WP_TITLE: ${WP_TITLE}
+      WP_ADMIN_NAME: ${WP_ADMIN_NAME}
+      WP_ADMIN_EMAIL: ${WP_ADMIN_EMAIL}
+      WP_USER_NAME: ${WP_USER_NAME}
+      WP_USER_EMAIL: ${WP_USER_EMAIL}
+    secrets:
+      - mariadb_user_pass
+      - wp_admin_pass
+      - wp_user_pass
+    volumes:
+      - wordpress_data:/var/www/html
+    restart: unless-stopped
+    networks:
+      - inception
+
 volumes:
   mariadb_data:
     driver: local
@@ -33,6 +62,12 @@ volumes:
       type: none
       o: bind
       device: ${HOME:?HOME must be set in env}/data/mariadb
+  wordpress_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${HOME:?HOME must be set in env}/data/wordpress
 
 networks:
   inception:
@@ -43,3 +78,7 @@ secrets:
     file: ../secrets/mariadb_root_pass.txt
   mariadb_user_pass:
     file: ../secrets/mariadb_user_pass.txt
+  wp_admin_pass:
+    file: ../secrets/wp_admin_pass.txt
+  wp_user_pass:
+    file: ../secrets/wp_user_pass.txt
