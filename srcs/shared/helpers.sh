@@ -28,10 +28,6 @@ get_env() {
 	echo "$value"
 }
 
-sql_escape() {
-	printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e "s/'/''/g"
-}
-
 sql_assert_name() {
 	local value="$1"
 
