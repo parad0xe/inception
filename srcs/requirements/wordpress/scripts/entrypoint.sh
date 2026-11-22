@@ -1,0 +1,88 @@
+#!/bin/sh
+
+set -e
+
+. /usr/local/bin/helpers.sh
+
+ROOTDIR="/var/www/html"
+
+wp_cli() {
+	wp --allow-root --path="$ROOTDIR" "$@"
+}
+
+load_config() {
+	S_MARIADB_USER_PASS=$(get_secret "/run/secrets/mariadb_user_pass")
+	S_WP_ADMIN_PASS=$(get_secret "/run/secrets/wp_admin_pass")
+	S_WP_USER_PASS=$(get_secret "/run/secrets/wp_user_pass")
+
+	ENV_MARIADB_DATABASE=$(get_env "MARIADB_DATABASE")
+	sql_assert_name "$ENV_MARIADB_DATABASE"
+
+	ENV_MARIADB_USER_NAME=$(get_env "MARIADB_USER_NAME")
+	sql_assert_name "$ENV_MARIADB_USER_NAME"
+
+	ENV_DOMAIN_NAME=$(get_env "DOMAIN_NAME")
+	ENV_WP_TITLE=$(get_env "WP_TITLE")
+	ENV_WP_ADMIN_NAME=$(get_env "WP_ADMIN_NAME")
+	ENV_WP_ADMIN_EMAIL=$(get_env "WP_ADMIN_EMAIL")
+	ENV_WP_USER_NAME=$(get_env "WP_USER_NAME")
+	ENV_WP_USER_EMAIL=$(get_env "WP_USER_EMAIL")
+
+	WP_URL="https://$ENV_DOMAIN_NAME"
+}
+
+deploy_files() {
+	local init_marker="$ROOTDIR/.wp_deployed"
+
+	if [ ! -f "$init_marker" ]; then
+		if [ -n "$(ls -A "$ROOTDIR")" ]; then
+			echo "$ROOTDIR is not empty but was never fully deployed" >&2
+			return 1
+		fi
+
+		cp -a /usr/src/wordpress/. "$ROOTDIR/"
+		touch "$init_marker"
+	fi
+}
+
+create_config() {
+	if [ ! -f "$ROOTDIR/wp-config.php" ]; then
+		wp_cli config create \
+			--dbhost="mariadb" \
+			--dbname="$ENV_MARIADB_DATABASE" \
+			--dbuser="$ENV_MARIADB_USER_NAME" \
+			--dbpass="$S_MARIADB_USER_PASS"
+	fi
+}
+
+install_site() {
+	if ! wp_cli core is-installed --url="$WP_URL"; then
+		wp_cli core install --skip-email \
+			--url="$WP_URL" \
+			--title="$ENV_WP_TITLE" \
+			--admin_user="$ENV_WP_ADMIN_NAME" \
+			--admin_password="$S_WP_ADMIN_PASS" \
+			--admin_email="$ENV_WP_ADMIN_EMAIL"
+	fi
+}
+
+create_user() {
+	if ! wp_cli user get "$ENV_WP_USER_NAME" >/dev/null 2>&1; then
+		wp_cli user create "$ENV_WP_USER_NAME" "$ENV_WP_USER_EMAIL" \
+			--role=author \
+			--user_pass="$S_WP_USER_PASS"
+	fi
+}
+
+fix_permissions() {
+	chown -R nobody:nobody "$ROOTDIR"
+}
+
+load_config
+deploy_files
+create_config
+install_site
+create_user
+fix_permissions
+
+exec php-fpm84 -F
