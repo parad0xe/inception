@@ -35,7 +35,10 @@ COPY ./conf/www.conf /etc/php84/php-fpm.d/www.conf
 COPY --from=shared helpers.sh /usr/local/bin/
 COPY ./scripts/ /usr/local/bin/
 
-RUN chmod +x /usr/local/bin/entrypoint.sh
+RUN \
+	chmod +x \
+	/usr/local/bin/entrypoint.sh \
+	/usr/local/bin/healthcheck.sh
 
 WORKDIR /var/www/html
 
