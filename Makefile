@@ -35,12 +35,16 @@ info: ps
 	@echo "== mariadb reaches wordpress:9000"
 	-@docker exec mariadb nc -zv wordpress 9000
 	@echo
+	@echo "== nginx reaches wordpress:9000"
+	-@docker exec nginx nc -zv wordpress 9000
+	@echo
 	@echo "== pid 1"
 	-@docker exec mariadb cat /proc/1/comm
 	-@docker exec wordpress cat /proc/1/comm
+	-@docker exec nginx cat /proc/1/comm
 	@echo
 	@echo "== restart policy"
-	-@docker inspect -f '{{.Name}} {{.HostConfig.RestartPolicy.Name}}' mariadb wordpress
+	-@docker inspect -f '{{.Name}} {{.HostConfig.RestartPolicy.Name}}' mariadb wordpress nginx
 	@echo
 	@echo "== volumes"
 	-@docker volume inspect -f '{{.Name}} -> {{index .Options "device"}}' inception_mariadb_data inception_wordpress_data

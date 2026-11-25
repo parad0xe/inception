@@ -51,6 +51,32 @@ services:
       - wp_user_pass
     volumes:
       - wordpress_data:/var/www/html
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - inception
+
+  nginx:
+    build:
+      context: requirements/nginx
+      additional_contexts:
+        shared: shared
+    image: nginx:inception-1.0.0
+    container_name: nginx
+    depends_on:
+      wordpress:
+        condition: service_healthy
+    environment:
+      DOMAIN_NAME: ${DOMAIN_NAME}
+    ports:
+      - "443:443"
+    volumes:
+      - wordpress_data:/var/www/html:ro
     restart: unless-stopped
     networks:
       - inception
