@@ -53,6 +53,8 @@ create_config() {
 			--dbuser="$ENV_MARIADB_USER_NAME" \
 			--dbpass="$S_MARIADB_USER_PASS"
 	fi
+
+	wp_cli config set DB_PASSWORD "$S_MARIADB_USER_PASS"
 }
 
 install_site() {

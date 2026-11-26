@@ -8,7 +8,7 @@ RUN \
 	php84 php84-fpm php84-phar php84-mysqli \
 	php84-mbstring php84-openssl php84-curl \
 	php84-xml php84-dom php84-zip php84-fileinfo \
-	php84-exif php84-intl php84-pecl-imagick php84-pecl-igbinary
+	php84-exif php84-intl php84-pecl-imagick php84-pecl-igbinary php84-tokenizer
 
 WORKDIR /tmp
 
