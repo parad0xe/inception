@@ -24,7 +24,7 @@ services:
       start_period: 30s
     restart: unless-stopped
     networks:
-      - inception
+      - backend
 
   wordpress:
     build:
@@ -59,7 +59,8 @@ services:
       start_period: 30s
     restart: unless-stopped
     networks:
-      - inception
+      - frontend
+      - backend
 
   nginx:
     build:
@@ -79,7 +80,7 @@ services:
       - wordpress_data:/var/www/html:ro
     restart: unless-stopped
     networks:
-      - inception
+      - frontend
 
 volumes:
   mariadb_data:
@@ -96,8 +97,11 @@ volumes:
       device: ${HOME:?HOME must be set in env}/data/wordpress
 
 networks:
-  inception:
+  frontend:
     driver: bridge
+  backend:
+    driver: bridge
+    internal: true
 
 secrets:
   mariadb_root_pass:
