@@ -49,8 +49,8 @@ info: ps
 	@echo "== volumes"
 	-@docker volume inspect -f '{{.Name}} -> {{index .Options "device"}}' inception_mariadb_data inception_wordpress_data
 	@echo
-	@echo "== network"
-	-@docker network inspect -f '{{range .Containers}}{{.Name}} {{.IPv4Address}}  {{end}}' inception_inception
+	@echo "== networks"
+	-@docker network inspect -f '{{.Name}} (internal: {{.Internal}}): {{range .Containers}}{{.Name}} {{.IPv4Address}}  {{end}}' inception_frontend inception_backend
 	@echo
 	@echo "== images"
 	-@$(COMPOSE) images
