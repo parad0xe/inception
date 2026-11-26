@@ -1,0 +1,182 @@
+# Developer documentation
+
+This document explains how the project is built and how to work on it. For daily use, see [USER_DOC.md](USER_DOC.md).
+
+## Table of contents
+
+- [Requirements](#requirements)
+- [Setup](#setup)
+- [Structure](#structure)
+- [Build](#build)
+- [Startup](#startup)
+- [Containers](#containers)
+- [Data](#data)
+
+## Requirements
+
+- Docker with the Compose plugin (`docker compose`)
+- `make`
+- `openssl` (required to generate the secrets)
+
+## Setup
+
+Follow the [Configuration](README.md#configuration) steps of the README. This section details the values they create.
+
+### Variables
+
+| Variable | Used by | Role |
+|---|---|---|
+| `DOMAIN_NAME` | WordPress, NGINX | site URL, server name and TLS certificate |
+| `MARIADB_DATABASE` | MariaDB, WordPress | database name |
+| `MARIADB_USER_NAME` | MariaDB, WordPress | database user |
+| `WP_TITLE` | WordPress | site title |
+| `WP_ADMIN_NAME` | WordPress | administrator username |
+| `WP_ADMIN_EMAIL` | WordPress | administrator email |
+| `WP_USER_NAME` | WordPress | author username |
+| `WP_USER_EMAIL` | WordPress | author email |
+
+`MARIADB_DATABASE` and `MARIADB_USER_NAME` only accept letters, digits and `_`.
+
+### Secrets
+
+| File | Used by |
+|---|---|
+| `secrets/mariadb_root_pass.txt` | MariaDB |
+| `secrets/mariadb_user_pass.txt` | MariaDB, WordPress |
+| `secrets/wp_admin_pass.txt` | WordPress |
+| `secrets/wp_user_pass.txt` | WordPress |
+
+Each file is mounted in `/run/secrets/<name>`, without the `.txt` extension. An entrypoint stops if a secret or a variable is missing or empty.
+
+## Structure
+
+```
+.
+├── Makefile
+├── secrets/                # password files, ignored by git
+└── srcs/
+    ├── docker-compose.yml
+    ├── .env                # configuration, ignored by git
+    ├── .env.example
+    ├── shared/
+    │   └── helpers.sh      # helpers shared by the three images
+    └── requirements/
+        └── <service>/      # mariadb, nginx, wordpress
+            ├── Dockerfile
+            ├── conf/       # service configuration files
+            └── scripts/    # entrypoint, and healthcheck for MariaDB and WordPress
+```
+
+## Build
+
+`make` runs `docker compose -f srcs/docker-compose.yml up -d --build`. Images are tagged `<service>:inception-1.0.0`.
+
+Rebuild and restart a single service:
+
+```bash
+docker compose -f srcs/docker-compose.yml up -d --build <service>
+```
+
+The WordPress image pins its versions with build arguments:
+
+| Argument | Default |
+|---|---|
+| `WP_CLI_VERSION` | `2.12.0` |
+| `WORDPRESS_VERSION` | `7.1.5` |
+
+Build with another version:
+
+```bash
+docker compose -f srcs/docker-compose.yml build --build-arg WORDPRESS_VERSION=<version> wordpress
+```
+
+`srcs/shared` is an additional build context. A change to `helpers.sh` rebuilds the three images.
+
+## Startup
+
+Services start in order, each one waiting for the previous one to be healthy: MariaDB, WordPress, then NGINX.
+
+| Service  | Healthcheck                    |
+|----------|--------------------------------|
+| MariaDB  | `mariadb-admin ping`           |
+| WordPress | php-fpm listens on port `9000` |
+| Nginx    | None                           |
+
+Each entrypoint ends with `exec`. The service runs as PID 1 and receives the stop signal from Docker.
+
+### MariaDB
+
+1. Reads the secrets and variables.
+2. Initializes the data directory with `mariadb-install-db` if `.db_installed` is missing.
+3. Creates the database and the user, and applies the passwords. This step runs at every start.
+4. Starts `mariadbd`.
+
+### WordPress
+
+1. Reads the secrets and variables.
+2. Copies the WordPress files into the volume if `.wp_deployed` is missing.
+3. Creates `wp-config.php` if missing, then sets the database password. This step runs at every start.
+4. Installs the site and creates the author account if missing.
+5. Gives the files to `nobody`.
+6. Starts php-fpm.
+
+### NGINX
+
+1. Writes `DOMAIN_NAME` into the server configuration.
+2. Generates a self-signed certificate if missing.
+3. Starts NGINX.
+
+`.db_installed` and `.wp_deployed` prevent a second initialization. If a data directory is not empty but has no marker, the entrypoint stops. Run `make fclean` to start from a clean state.
+
+## Containers
+
+Follow the logs of a single service:
+
+```bash
+docker compose -f srcs/docker-compose.yml logs -f <service>
+```
+
+Open a shell in a container:
+
+```bash
+docker exec -it <container> sh
+```
+
+Restart a service without rebuilding it:
+
+```bash
+docker compose -f srcs/docker-compose.yml restart <service>
+```
+
+Connect to the database as root (the password is prompted):
+
+```bash
+docker exec -it mariadb mariadb -u root -p
+```
+
+## Data
+
+| Volume | Container path | Host path |
+|---|---|---|
+| `inception_mariadb_data` | `/var/lib/mysql` | `~/data/mariadb` |
+| `inception_wordpress_data` | `/var/www/html` | `~/data/wordpress` |
+
+NGINX mounts `inception_wordpress_data` read-only.
+
+List and inspect the volumes:
+
+```bash
+docker volume ls
+```
+
+```bash
+docker volume inspect inception_mariadb_data
+```
+
+| | `make down` | `make fclean` |
+|---|---|---|
+| Containers and networks | removed | removed |
+| Images | kept | removed |
+| Volumes and `~/data` | kept | removed |
+
+The TLS certificate is stored in the NGINX container, not in a volume. It is generated again each time the container is created.
