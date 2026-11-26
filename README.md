@@ -87,6 +87,9 @@ The subject requires named volumes with their data in `~/data`. The volumes use 
 
 ## Instructions
 
+- For daily use, see [USER_DOC.md](USER_DOC.md).
+- For development details, see [DEV_DOC.md](DEV_DOC.md).
+
 ### Requirements
 
 - Docker with the Compose plugin (`docker compose`)
@@ -104,7 +107,7 @@ cp srcs/.env.example srcs/.env
 Create one file per password in `secrets/`. Each file must contain a non-empty value:
 
 ```bash
-# Required openssl
+# Requires openssl
 mkdir -p secrets
 for s in mariadb_root_pass mariadb_user_pass wp_admin_pass wp_user_pass; do
 	openssl rand -hex 16 > secrets/$s.txt
@@ -113,7 +116,7 @@ done
 
 `srcs/.env` and `secrets/` are ignored by git.
 
-Add the domain to `/etc/hosts`, run after set `srcs/.env`:
+Add the domain to `/etc/hosts`, once `srcs/.env` is filled in:
 
 ```bash
 INCEPTION_DOMAIN_NAME=$(grep '^DOMAIN_NAME=' srcs/.env | awk -F'=' '{ print $2 }')
@@ -133,11 +136,11 @@ make
 | Target | Action |
 |---|---|
 | `all`, `up` | Create the data directories, build and start the containers |
-| `down`, `clean` | Stop and remove the containers |
+| `down`, `clean` | Stop and remove the containers and networks |
 | `ps` | List the containers |
 | `logs` | Follow the logs |
 | `info` | Show the WordPress users and version, the connectivity between services, PID 1, the restart policy, the volumes, the networks and the images |
-| `fclean` | Remove the containers, volumes and images, then delete `~/data` with a temporary container |
+| `fclean` | Remove the containers, networks, volumes and images, then delete `~/data` with a temporary container |
 | `re` | `fclean` then `all` |
 
 The files in `~/data` belong to the containers' users. `make fclean` deletes them from a temporary container.
@@ -146,31 +149,37 @@ The files in `~/data` belong to the containers' users. `make fclean` deletes the
 
 ### Links
 
-##### Nginx
+#### Nginx
 
 - https://nginx.org/en/docs/beginners_guide.html
 - https://wiki.alpinelinux.org/wiki/Nginx
 - https://github.com/nginx/docker-nginx
 
-##### MariaDB
+#### MariaDB
 
 - https://mariadb.com/docs/server/clients-and-utilities/deployment-tools/mariadb-install-db
 
-##### PHP-FPM
+#### PHP-FPM
 
 - https://www.php.net/manual/en/install.fpm.configuration.php
 
-##### Wordpress
+#### WordPress
 
 - https://make.wordpress.org/cli/handbook/guides/installing/
+
+#### Docker
+
+- https://docs.docker.com/compose/gettingstarted/
+- https://docs.docker.com/learn/content/what-is-a-container/
 
 ### AI usage
 
 AI was used to:
-- find some documentations (MariaDB, TLS, FastCGI, etc...)
+- find documentation (MariaDB, TLS, FastCGI)
 - review the README structure against the subject
 - check the technical accuracy of the comparisons
 - draft the "Design choices" and "Instructions" sections
+- draft USER_DOC.md and DEV_DOC.md
 - check the code for potential errors
 - help refactor the code
 
