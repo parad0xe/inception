@@ -19,7 +19,10 @@ clean: down
 
 fclean:
 	$(COMPOSE) down -v --rmi all
-	sudo rm -rf $(DATADIR)
+	@if [ -d $(DATADIR) ]; then \
+		docker run --rm -v $(DATADIR):/data alpine:3.23 find /data -mindepth 1 -delete \
+		&& rmdir $(DATADIR); \
+	fi
 
 re: fclean all
 
