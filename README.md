@@ -171,6 +171,8 @@ The files in `~/data` belong to the containers' users. `make fclean` deletes the
 
 - https://docs.docker.com/compose/gettingstarted/
 - https://docs.docker.com/learn/content/what-is-a-container/
+- https://docs.docker.com/reference/cli/docker/container/run/#pid
+- https://docs.docker.com/engine/network/drivers/bridge/
 
 ### AI usage
 
