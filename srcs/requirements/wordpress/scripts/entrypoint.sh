@@ -14,6 +14,7 @@ load_config() {
 	S_MARIADB_USER_PASS=$(get_secret "/run/secrets/mariadb_user_pass")
 	S_WP_ADMIN_PASS=$(get_secret "/run/secrets/wp_admin_pass")
 	S_WP_USER_PASS=$(get_secret "/run/secrets/wp_user_pass")
+	S_REDIS_PASS=$(get_secret "/run/secrets/redis_pass")
 
 	ENV_MARIADB_DATABASE=$(get_env "MARIADB_DATABASE")
 	sql_assert_name "$ENV_MARIADB_DATABASE"
@@ -27,6 +28,8 @@ load_config() {
 	ENV_WP_ADMIN_EMAIL=$(get_env "WP_ADMIN_EMAIL")
 	ENV_WP_USER_NAME=$(get_env "WP_USER_NAME")
 	ENV_WP_USER_EMAIL=$(get_env "WP_USER_EMAIL")
+
+	ENV_REDIS_HOST=$(get_env "REDIS_HOST")
 
 	WP_URL="https://$ENV_DOMAIN_NAME"
 }
@@ -76,6 +79,23 @@ create_user() {
 	fi
 }
 
+configure_redis() {
+	wp_cli config set WP_REDIS_HOST "$ENV_REDIS_HOST" --quiet
+	wp_cli config set WP_REDIS_PASSWORD "['default', '$S_REDIS_PASS']" --raw --quiet
+	wp_cli config set WP_REDIS_DISABLED \
+		"gethostbyname('$ENV_REDIS_HOST') === '$ENV_REDIS_HOST'" --raw --quiet
+
+	if ! getent hosts "$ENV_REDIS_HOST" >/dev/null; then
+		return 0
+	fi
+
+	if ! wp_cli plugin is-installed redis-cache; then
+		wp_cli plugin install redis-cache
+	fi
+	wp_cli plugin activate redis-cache
+	[ -f "$ROOTDIR/wp-content/object-cache.php" ] || wp_cli redis enable
+}
+
 fix_permissions() {
 	chown -R nobody:nobody "$ROOTDIR"
 }
@@ -85,6 +105,7 @@ deploy_files
 create_config
 install_site
 create_user
+configure_redis
 fix_permissions
 
 exec php-fpm84 -F
