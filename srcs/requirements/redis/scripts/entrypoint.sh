@@ -4,19 +4,13 @@ set -e
 
 . /usr/local/bin/helpers.sh
 
-CONF_FILE="$1"
-if [ -z "$CONF_FILE" ]; then
-	echo "Missing configuration file path"
-	exit 1
-fi
-
 S_REDIS_PASS=$(get_secret "/run/secrets/redis_pass")
 
+REDIS_CONF="/etc/redis/redis.conf"
 
-if grep -qE '^[[:space:]]*requirepass[[:space:]]+' "$CONF_FILE"; then
-    sed -i "s/^[[:space:]]*requirepass[[:space:]].*/requirepass $S_REDIS_PASS/" "$CONF_FILE"
-else
-    echo "requirepass $S_REDIS_PASS" >> "$CONF_FILE"
-fi
+{
+	cat /etc/redis/redis.conf.template
+	printf 'requirepass %s\n' "$S_REDIS_PASS"
+} > $REDIS_CONF
 
-exec redis-server $CONF_FILE
+exec redis-server $REDIS_CONF
