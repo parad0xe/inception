@@ -26,6 +26,29 @@ services:
     networks:
       - backend
 
+  redis:
+    build:
+      context: requirements/redis
+      additional_contexts:
+        shared: shared
+    image: redis:inception-1.0.0
+    container_name: redis
+    profiles:
+      - redis
+    secrets:
+      - redis_pass
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$(cat /run/secrets/redis_pass) redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - backend
+
   wordpress:
     build:
       context: requirements/wordpress
@@ -36,6 +59,9 @@ services:
     depends_on:
       mariadb:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+        required: false
     environment:
       DOMAIN_NAME: ${DOMAIN_NAME}
       MARIADB_DATABASE: ${MARIADB_DATABASE}
@@ -45,10 +71,12 @@ services:
       WP_ADMIN_EMAIL: ${WP_ADMIN_EMAIL}
       WP_USER_NAME: ${WP_USER_NAME}
       WP_USER_EMAIL: ${WP_USER_EMAIL}
+      REDIS_HOST: "redis"
     secrets:
       - mariadb_user_pass
       - wp_admin_pass
       - wp_user_pass
+      - redis_pass
     volumes:
       - wordpress_data:/var/www/html
     healthcheck:
@@ -95,6 +123,12 @@ volumes:
       type: none
       o: bind
       device: ${HOME:?HOME must be set in env}/data/wordpress
+  redis_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${HOME:?HOME must be set in env}/data/redis
 
 networks:
   frontend:
@@ -112,3 +146,5 @@ secrets:
     file: ../secrets/wp_admin_pass.txt
   wp_user_pass:
     file: ../secrets/wp_user_pass.txt
+  redis_pass:
+    file: ../secrets/redis_pass.txt
