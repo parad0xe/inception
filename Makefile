@@ -63,9 +63,21 @@ info: ps
 	@echo
 	@echo "== networks"
 	-@docker network inspect -f '{{.Name}} (internal: {{.Internal}}): {{range .Containers}}{{.Name}} {{.IPv4Address}}  {{end}}' inception_frontend inception_backend
+	-@if docker container inspect redis >/dev/null 2>&1; then \
+		echo; \
+		echo "== redis"; \
+		docker exec redis cat /proc/1/comm; \
+		docker inspect -f '{{.Name}} {{.HostConfig.RestartPolicy.Name}}' redis; \
+		docker volume inspect -f '{{.Name}} -> {{index .Options "device"}}' inception_redis_data; \
+		docker exec redis sh -c 'REDISCLI_AUTH=$$(cat /run/secrets/redis_pass) redis-cli ping'; \
+		docker exec wordpress nc -zv redis 6379; \
+		docker exec wordpress wp --allow-root plugin is-active redis-cache \
+			&& docker exec wordpress wp --allow-root redis status | grep -E '^(Status|Ping):' \
+			|| echo "redis-cache plugin is not active"; \
+	fi
 	@echo
 	@echo "== images"
-	-@$(COMPOSE) images
+	-@$(COMPOSE) $(BONUS_PROFILES) images
 
 $(DATADIR)/%:
 	mkdir -p $@
