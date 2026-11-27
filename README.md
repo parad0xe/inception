@@ -1,8 +1,10 @@
 _This project has been created as part of the 42 curriculum by nlallema._
 
+
 # Inception
 
 Inception is a project that uses Docker containers built from custom images to set up several services. These services communicate with each other through a dedicated network and expose entry points to interact with them from outside the containers.
+
 
 ## Table of contents
 
@@ -20,31 +22,50 @@ Inception is a project that uses Docker containers built from custom images to s
 
 ## Description
 
+
 ### Design choices
+
 
 #### Networks
 
 Two bridge networks:
-- `frontend` connects NGINX and WordPress.
-- `backend` connects WordPress and MariaDB. It is `internal: true`: MariaDB has no access to the outside.
+- `frontend` connects NGINX and WordPress
+- `backend` connects WordPress and MariaDB. It is `internal: true`: MariaDB has no access to the outside
 
 The goal is to limit what each service can reach. WordPress is the only service on both networks. NGINX, the only service publishing a port (`443`), cannot reach MariaDB.
+
 
 #### Shared build context
 
 A Docker build cannot copy files outside its build context. `srcs/shared` is declared as an additional build context named `shared`. Each image keeps its own context and copies `helpers.sh` (secret and variable reading, input validation) with `COPY --from=shared`, without duplicating the file.
 
+
 #### Configuration
 
 Each container only receives the values it uses.
-- Passwords are Docker secrets, mounted as files in `/run/secrets/` inside the containers that need them. They do not appear in `docker inspect` or in the images.
-- Other values come from `.env` and are listed per service in `environment:`, instead of loading the whole file with `env_file:`.
+- Passwords are Docker secrets, mounted as files in `/run/secrets/` inside the containers that need them. They do not appear in `docker inspect` or in the images
+- Other values come from `.env` and are listed per service in `environment:`, instead of loading the whole file with `env_file:`
+
 
 #### Startup order
 
 `depends_on` alone only waits for a container to start, not for its service to be ready. MariaDB and WordPress have a healthcheck, used with `condition: service_healthy`:
-- WordPress waits until the MariaDB server responds (`mariadb-admin ping`), since it needs the database to install the site.
-- NGINX waits until php-fpm listens on port `9000`. The WordPress entrypoint starts php-fpm only after the installation.
+- WordPress waits until the MariaDB server responds (`mariadb-admin ping`), since it needs the database to install the site
+- NGINX waits until php-fpm listens on port `9000`. The WordPress entrypoint starts php-fpm only after the installation
+- With the bonus, WordPress also waits for Redis to answer an authenticated `PING`
+
+
+#### Bonus services
+
+Bonus services use the Compose profile `bonus`. The goal is to keep the mandatory part unchanged and runnable on its own.
+- `make` starts the mandatory part only. `make bonus` enables the profile
+- `make bonus` recreates all the containers. The entrypoints run again and configure the bonus services
+- A mandatory service that uses a bonus service still starts without it
+
+For Redis:
+- WordPress depends on Redis with `required: false`
+- `WP_REDIS_DISABLED` is true when the `redis` hostname does not resolve. WordPress then ignores the object cache instead of failing
+
 
 ### Virtual Machines vs Docker
 
@@ -56,11 +77,13 @@ Containers do not simulate anything: they directly share the host's kernel, but 
 
 A container is lighter and starts faster than a VM.
 
+
 ### Secrets vs Environment Variables
 
 Environment variables pass non-sensitive configuration to the build and runtime stages. They are not suitable for sensitive data, because their values can be read with `docker inspect` and get frozen in the image if they are used during the build.
 
 Secrets are files mounted in `/run/secrets/<name>` when the container runs. They carry information that must not be exposed, for example in logs or through commands such as `docker inspect`.
+
 
 ### Docker Network vs Host Network
 
@@ -69,6 +92,7 @@ The host network (driver `host`) shares the host's network stack (interfaces, ro
 With a Docker network (driver `bridge`), a virtual switch is created, and each container has its own network stack and its own communication channel (`veth`) to this virtual bridge. By default, Docker lets containers communicate with the outside (through `NAT`), but elements outside the network cannot reach the containers directly unless ports are published.
 
 Docker has its own DNS system (via `dockerd`) that resolves a service name to its IP address.
+
 
 ### Docker Volumes vs Bind Mounts
 
@@ -87,14 +111,16 @@ The subject requires named volumes with their data in `~/data`. The volumes use 
 
 ## Instructions
 
-- For daily use, see [USER_DOC.md](USER_DOC.md).
-- For development details, see [DEV_DOC.md](DEV_DOC.md).
+- For daily use, see [USER_DOC.md](USER_DOC.md)
+- For development details, see [DEV_DOC.md](DEV_DOC.md)
+
 
 ### Requirements
 
 - Docker with the Compose plugin (`docker compose`)
 - `make`
 - `sudo` rights, to edit `/etc/hosts`
+
 
 ### Configuration
 
@@ -109,7 +135,7 @@ Create one file per password in `secrets/`. Each file must contain a non-empty v
 ```bash
 # Requires openssl
 mkdir -p secrets
-for s in mariadb_root_pass mariadb_user_pass wp_admin_pass wp_user_pass; do
+for s in mariadb_root_pass mariadb_user_pass wp_admin_pass wp_user_pass redis_pass; do
 	openssl rand -hex 16 > secrets/$s.txt
 done
 ```
@@ -123,6 +149,7 @@ INCEPTION_DOMAIN_NAME=$(grep '^DOMAIN_NAME=' srcs/.env | awk -F'=' '{ print $2 }
 echo "127.0.0.1 $INCEPTION_DOMAIN_NAME" | sudo tee -a /etc/hosts
 ```
 
+
 ### Run
 
 ```bash
@@ -131,11 +158,19 @@ make
 
 `make` creates `~/data/mariadb` and `~/data/wordpress`, builds the images and starts the containers. The site is then available at `https://<DOMAIN_NAME>`, and the admin panel at `https://<DOMAIN_NAME>/wp-admin`. The browser shows a warning because the certificate is self-signed.
 
+Start the stack with the bonus services:
+
+```bash
+make bonus
+```
+
+
 ### Makefile targets
 
 | Target | Action |
 |---|---|
 | `all`, `up` | Create the data directories, build and start the containers |
+| `bonus` | Create the data directories, build and recreate all the containers, bonus services included |
 | `down`, `clean` | Stop and remove the containers and networks |
 | `ps` | List the containers |
 | `logs` | Follow the logs |
@@ -145,9 +180,12 @@ make
 
 The files in `~/data` belong to the containers' users. `make fclean` deletes them from a temporary container.
 
+
 ## Resources
 
+
 ### Links
+
 
 #### Nginx
 
@@ -155,17 +193,21 @@ The files in `~/data` belong to the containers' users. `make fclean` deletes the
 - https://wiki.alpinelinux.org/wiki/Nginx
 - https://github.com/nginx/docker-nginx
 
+
 #### MariaDB
 
 - https://mariadb.com/docs/server/clients-and-utilities/deployment-tools/mariadb-install-db
+
 
 #### PHP-FPM
 
 - https://www.php.net/manual/en/install.fpm.configuration.php
 
+
 #### WordPress
 
 - https://make.wordpress.org/cli/handbook/guides/installing/
+
 
 #### Docker
 
@@ -173,6 +215,13 @@ The files in `~/data` belong to the containers' users. `make fclean` deletes the
 - https://docs.docker.com/learn/content/what-is-a-container/
 - https://docs.docker.com/reference/cli/docker/container/run/#pid
 - https://docs.docker.com/engine/network/drivers/bridge/
+
+#### Redis
+
+- https://oneuptime.com/blog/post/2026-03-31-redis-custom-docker-image/view
+- https://github.com/rhubarbgroup/redis-cache
+- https://redis.io/docs/latest/develop/tools/cli/#host-port-password-and-database
+
 
 ### AI usage
 
