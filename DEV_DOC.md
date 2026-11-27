@@ -73,7 +73,7 @@ Each file is mounted in `/run/secrets/<name>`, without the `.txt` extension. An 
         └── <service>/      # mariadb, nginx, wordpress, and the bonus services
             ├── Dockerfile
             ├── conf/       # service configuration files
-            └── scripts/    # entrypoint, and healthcheck for MariaDB and WordPress
+            └── scripts/    # entrypoint, and healthcheck when needed
 ```
 
 
@@ -116,14 +116,16 @@ docker compose -f srcs/docker-compose.yml build --build-arg WORDPRESS_VERSION=<v
 
 Services start in order, each one waiting for the previous one to be healthy: MariaDB, WordPress, then NGINX. A bonus service starts before the services that depend on it.
 
-| Service  | Healthcheck                    |
-|----------|--------------------------------|
-| MariaDB  | `mariadb-admin ping`           |
+| Service | Healthcheck |
+|---|---|
+| MariaDB | `mariadb-admin ping` |
 | WordPress | php-fpm listens on port `9000` |
-| Nginx    | None                           |
-| Redis    | authenticated `redis-cli ping` returns `PONG` |
+| Nginx | None |
+| Redis | authenticated `redis-cli ping` returns `PONG` |
 
 Each entrypoint ends with `exec`. The service runs as PID 1 and receives the stop signal from Docker.
+
+`.db_installed` and `.wp_deployed` prevent a second initialization. If a data directory is not empty but has no marker, the entrypoint stops. Run `make fclean` to start from a clean state.
 
 
 ### MariaDB
@@ -140,7 +142,7 @@ Each entrypoint ends with `exec`. The service runs as PID 1 and receives the sto
 2. Copies the WordPress files into the volume if `.wp_deployed` is missing
 3. Creates `wp-config.php` if missing, then sets the database password. This step runs at every start
 4. Installs the site and creates the author account if missing
-5. Sets the Redis constants in `wp-config.php`. If the `redis` hostname resolves, installs and activates `redis-cache`, then enables the object cache
+5. Configures the Redis object cache, enabled only if Redis is reachable
 6. Gives the files to `nobody`
 7. Starts php-fpm
 
@@ -157,8 +159,6 @@ Each entrypoint ends with `exec`. The service runs as PID 1 and receives the sto
 1. Reads the secrets
 2. Generates the configuration from the template and the secrets. This step runs at every start
 3. Starts `redis-server`
-
-`.db_installed` and `.wp_deployed` prevent a second initialization. If a data directory is not empty but has no marker, the entrypoint stops. Run `make fclean` to start from a clean state.
 
 
 ## Containers
