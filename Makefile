@@ -3,8 +3,7 @@ COMPOSE := docker compose -f srcs/docker-compose.yml
 
 MANDATORY_VOLUMES := $(DATADIR)/mariadb $(DATADIR)/wordpress
 
-BONUS_MODULES := redis
-BONUS_PROFILES := $(foreach var,$(BONUS_MODULES),--profile $(var))
+BONUS_PROFILES := --profile bonus
 BONUS_VOLUMES := $(DATADIR)/redis
 
 all: up

@@ -34,7 +34,7 @@ services:
     image: redis:inception-1.0.0
     container_name: redis
     profiles:
-      - redis
+      - bonus
     secrets:
       - redis_pass
     volumes:
