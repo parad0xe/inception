@@ -154,8 +154,8 @@ Each entrypoint ends with `exec`. The service runs as PID 1 and receives the sto
 
 ### Redis
 
-1. Reads the secret
-2. Writes `requirepass` into the configuration. This step runs at every start
+1. Reads the secrets
+2. Generates the configuration from the template and the secrets. This step runs at every start
 3. Starts `redis-server`
 
 `.db_installed` and `.wp_deployed` prevent a second initialization. If a data directory is not empty but has no marker, the entrypoint stops. Run `make fclean` to start from a clean state.
