@@ -2,6 +2,7 @@
 
 This document explains how the project is built and how to work on it. For daily use, see [USER_DOC.md](USER_DOC.md).
 
+
 ## Table of contents
 
 - [Requirements](#requirements)
@@ -12,15 +13,18 @@ This document explains how the project is built and how to work on it. For daily
 - [Containers](#containers)
 - [Data](#data)
 
+
 ## Requirements
 
 - Docker with the Compose plugin (`docker compose`)
 - `make`
 - `openssl` (required to generate the secrets)
 
+
 ## Setup
 
 Follow the [Configuration](README.md#configuration) steps of the README. This section details the values they create.
+
 
 ### Variables
 
@@ -37,6 +41,7 @@ Follow the [Configuration](README.md#configuration) steps of the README. This se
 
 `MARIADB_DATABASE` and `MARIADB_USER_NAME` only accept letters, digits and `_`.
 
+
 ### Secrets
 
 | File | Used by |
@@ -45,8 +50,12 @@ Follow the [Configuration](README.md#configuration) steps of the README. This se
 | `secrets/mariadb_user_pass.txt` | MariaDB, WordPress |
 | `secrets/wp_admin_pass.txt` | WordPress |
 | `secrets/wp_user_pass.txt` | WordPress |
+| `secrets/redis_pass.txt` | Redis, WordPress |
+
+WordPress always receives `redis_pass`. The file is required even without the bonus.
 
 Each file is mounted in `/run/secrets/<name>`, without the `.txt` extension. An entrypoint stops if a secret or a variable is missing or empty.
+
 
 ## Structure
 
@@ -59,17 +68,20 @@ Each file is mounted in `/run/secrets/<name>`, without the `.txt` extension. An 
     ├── .env                # configuration, ignored by git
     ├── .env.example
     ├── shared/
-    │   └── helpers.sh      # helpers shared by the three images
+    │   └── helpers.sh      # helpers shared by all the images
     └── requirements/
-        └── <service>/      # mariadb, nginx, wordpress
+        └── <service>/      # mariadb, nginx, wordpress, and the bonus services
             ├── Dockerfile
             ├── conf/       # service configuration files
             └── scripts/    # entrypoint, and healthcheck for MariaDB and WordPress
 ```
 
+
 ## Build
 
 `make` runs `docker compose -f srcs/docker-compose.yml up -d --build`. Images are tagged `<service>:inception-1.0.0`.
+
+`make bonus` runs the same command with `--profile bonus` and `--force-recreate`. Commands targeting a bonus service also need `--profile bonus`.
 
 Rebuild and restart a single service:
 
@@ -90,43 +102,64 @@ Build with another version:
 docker compose -f srcs/docker-compose.yml build --build-arg WORDPRESS_VERSION=<version> wordpress
 ```
 
-`srcs/shared` is an additional build context. A change to `helpers.sh` rebuilds the three images.
+`srcs/shared` is an additional build context. A change to `helpers.sh` rebuilds all the images.
+
+
+### Adding a bonus service
+
+1. Declare the service with `profiles: [bonus]` in `docker-compose.yml`
+2. Add its data directory to `BONUS_VOLUMES` in the `Makefile`, if it has a volume
+3. Add its checks to `make info`, inside a `docker container inspect <name>` condition
+
 
 ## Startup
 
-Services start in order, each one waiting for the previous one to be healthy: MariaDB, WordPress, then NGINX.
+Services start in order, each one waiting for the previous one to be healthy: MariaDB, WordPress, then NGINX. A bonus service starts before the services that depend on it.
 
 | Service  | Healthcheck                    |
 |----------|--------------------------------|
 | MariaDB  | `mariadb-admin ping`           |
 | WordPress | php-fpm listens on port `9000` |
 | Nginx    | None                           |
+| Redis    | authenticated `redis-cli ping` returns `PONG` |
 
 Each entrypoint ends with `exec`. The service runs as PID 1 and receives the stop signal from Docker.
 
+
 ### MariaDB
 
-1. Reads the secrets and variables.
-2. Initializes the data directory with `mariadb-install-db` if `.db_installed` is missing.
-3. Creates the database and the user, and applies the passwords. This step runs at every start.
-4. Starts `mariadbd`.
+1. Reads the secrets and variables
+2. Initializes the data directory with `mariadb-install-db` if `.db_installed` is missing
+3. Creates the database and the user, and applies the passwords. This step runs at every start
+4. Starts `mariadbd`
+
 
 ### WordPress
 
-1. Reads the secrets and variables.
-2. Copies the WordPress files into the volume if `.wp_deployed` is missing.
-3. Creates `wp-config.php` if missing, then sets the database password. This step runs at every start.
-4. Installs the site and creates the author account if missing.
-5. Gives the files to `nobody`.
-6. Starts php-fpm.
+1. Reads the secrets and variables
+2. Copies the WordPress files into the volume if `.wp_deployed` is missing
+3. Creates `wp-config.php` if missing, then sets the database password. This step runs at every start
+4. Installs the site and creates the author account if missing
+5. Sets the Redis constants in `wp-config.php`. If the `redis` hostname resolves, installs and activates `redis-cache`, then enables the object cache
+6. Gives the files to `nobody`
+7. Starts php-fpm
+
 
 ### NGINX
 
-1. Writes `DOMAIN_NAME` into the server configuration.
-2. Generates a self-signed certificate if missing.
-3. Starts NGINX.
+1. Writes `DOMAIN_NAME` into the server configuration
+2. Generates a self-signed certificate if missing
+3. Starts NGINX
+
+
+### Redis
+
+1. Reads the secret
+2. Writes `requirepass` into the configuration. This step runs at every start
+3. Starts `redis-server`
 
 `.db_installed` and `.wp_deployed` prevent a second initialization. If a data directory is not empty but has no marker, the entrypoint stops. Run `make fclean` to start from a clean state.
+
 
 ## Containers
 
@@ -154,14 +187,22 @@ Connect to the database as root (the password is prompted):
 docker exec -it mariadb mariadb -u root -p
 ```
 
+Connect to Redis (the password is read from the secret, not passed on the command line):
+
+```bash
+docker exec -it redis sh -c 'REDISCLI_AUTH=$(cat /run/secrets/redis_pass) redis-cli'
+```
+
+
 ## Data
 
 | Volume | Container path | Host path |
 |---|---|---|
 | `inception_mariadb_data` | `/var/lib/mysql` | `~/data/mariadb` |
 | `inception_wordpress_data` | `/var/www/html` | `~/data/wordpress` |
+| `inception_redis_data` | `/data` | `~/data/redis` |
 
-NGINX mounts `inception_wordpress_data` read-only.
+NGINX mounts `inception_wordpress_data` read-only. Redis stores its snapshots (RDB) and its append-only file (AOF) in `/data/redis`.
 
 List and inspect the volumes:
 
