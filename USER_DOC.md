@@ -22,7 +22,7 @@ The stack runs three mandatory services:
 |---|---|---|
 | NGINX | HTTPS entry point (port `443`) | outside |
 | WordPress | website, served by php-fpm | NGINX only |
-| MariaDB | database | WordPress, Redis (bonus) |
+| MariaDB | database | WordPress, bonus services on backend |
 
 `make bonus` adds the bonus services:
 
@@ -69,7 +69,7 @@ Remove the containers, the networks, the volumes, the images and `~/data`:
 make fclean
 ```
 
-> The database and the website files are lost. This cannot be undone.
+> All the data in `~/data` is lost. This cannot be undone.
 
 
 ## Access
@@ -112,7 +112,7 @@ docker exec -it wordpress wp --allow-root user update <username> --prompt=user_p
 ```
 
 
-#### MariaDB passwords
+#### Other passwords
 
 Edit the secret file, then restart the stack:
 
@@ -124,18 +124,7 @@ make down
 make
 ```
 
-
-#### Redis password
-
-Edit `secrets/redis_pass.txt`, then restart the stack:
-
-```bash
-make down
-```
-
-```bash
-make bonus
-```
+Use `make bonus` instead of `make` when bonus services are used.
 
 
 ## Status
@@ -146,9 +135,9 @@ List the containers and their state:
 make ps
 ```
 
-MariaDB and WordPress show `healthy` once ready. NGINX has no healthcheck and only shows `Up`.
+Services with a healthcheck show `healthy` once ready. The others only show `Up`.
 
-Show the users, the connectivity between services, the networks and the volumes:
+Show a detailed state of the stack:
 
 ```bash
 make info

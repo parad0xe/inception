@@ -30,9 +30,9 @@ Inception is a project that uses Docker containers built from custom images to s
 
 Two bridge networks:
 - `frontend` connects NGINX and WordPress
-- `backend` connects WordPress and MariaDB. It is `internal: true`: MariaDB has no access to the outside
+- `backend` connects WordPress and the internal services (MariaDB, bonus services). It is `internal: true`: MariaDB has no access to the outside
 
-The goal is to limit what each service can reach. WordPress is the only service on both networks. NGINX, the only service publishing a port (`443`), cannot reach MariaDB.
+The goal is to limit what each service can reach. WordPress is the only service on both networks. NGINX, the only service publishing a port (`443`), cannot reach the backend services.
 
 
 #### Shared build context
@@ -49,7 +49,7 @@ Each container only receives the values it uses.
 
 #### Startup order
 
-`depends_on` alone only waits for a container to start, not for its service to be ready. MariaDB and WordPress have a healthcheck, used with `condition: service_healthy`:
+`depends_on` alone only waits for a container to start, not for its service to be ready. Each service with a healthcheck is used with `condition: service_healthy`:
 - WordPress waits until the MariaDB server responds (`mariadb-admin ping`), since it needs the database to install the site
 - NGINX waits until php-fpm listens on port `9000`. The WordPress entrypoint starts php-fpm only after the installation
 - With the bonus, WordPress also waits for Redis to answer an authenticated `PING`
@@ -174,7 +174,7 @@ make bonus
 | `down`, `clean` | Stop and remove the containers and networks |
 | `ps` | List the containers |
 | `logs` | Follow the logs |
-| `info` | Show the WordPress users and version, the connectivity between services, PID 1, the restart policy, the volumes, the networks and the images |
+| `info` | Show a detailed state of the stack |
 | `fclean` | Remove the containers, networks, volumes and images, then delete `~/data` with a temporary container |
 | `re` | `fclean` then `all` |
 
@@ -216,6 +216,7 @@ The files in `~/data` belong to the containers' users. `make fclean` deletes the
 - https://docs.docker.com/reference/cli/docker/container/run/#pid
 - https://docs.docker.com/engine/network/drivers/bridge/
 
+
 #### Redis
 
 - https://oneuptime.com/blog/post/2026-03-31-redis-custom-docker-image/view
@@ -226,7 +227,7 @@ The files in `~/data` belong to the containers' users. `make fclean` deletes the
 ### AI usage
 
 AI was used to:
-- find documentation (MariaDB, TLS, FastCGI)
+- find documentation
 - review the README structure against the subject
 - check the technical accuracy of the comparisons
 - draft the "Design choices" and "Instructions" sections
