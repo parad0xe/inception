@@ -6,8 +6,12 @@ set -e
 
 ROOTDIR="/var/www/html"
 
+as_www_user() {
+	su-exec "$ENV_WWW_USER" "$@"
+}
+
 wp_cli() {
-	wp --allow-root --path="$ROOTDIR" "$@"
+	as_www_user wp --path="$ROOTDIR" "$@"
 }
 
 load_config() {
@@ -31,7 +35,17 @@ load_config() {
 
 	ENV_REDIS_HOST=$(get_env "REDIS_HOST")
 
+	ENV_WWW_USER=$(get_env "WWW_USER")
+
 	WP_URL="https://$ENV_DOMAIN_NAME"
+}
+
+prepare_volume() {
+	local group
+
+	group=$(id -gn "$ENV_WWW_USER")
+	find "$ROOTDIR" \( ! -user "$ENV_WWW_USER" -o ! -group "$group" \) \
+		-exec chown -h "$ENV_WWW_USER:$group" {} +
 }
 
 deploy_files() {
@@ -43,8 +57,8 @@ deploy_files() {
 			return 1
 		fi
 
-		cp -a /usr/src/wordpress/. "$ROOTDIR/"
-		touch "$init_marker"
+		as_www_user cp -R /usr/src/wordpress/. "$ROOTDIR/"
+		as_www_user touch "$init_marker"
 	fi
 }
 
@@ -96,16 +110,12 @@ configure_redis() {
 	[ -f "$ROOTDIR/wp-content/object-cache.php" ] || wp_cli redis enable
 }
 
-fix_permissions() {
-	chown -R nobody:nobody "$ROOTDIR"
-}
-
 load_config
+prepare_volume
 deploy_files
 create_config
 install_site
 create_user
 configure_redis
-fix_permissions
 
 exec php-fpm84 -F
