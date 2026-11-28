@@ -4,7 +4,7 @@ COMPOSE := docker compose -f srcs/docker-compose.yml
 MANDATORY_VOLUMES := $(DATADIR)/mariadb $(DATADIR)/wordpress
 
 BONUS_PROFILES := --profile bonus
-BONUS_VOLUMES := $(DATADIR)/redis
+BONUS_VOLUMES := 
 
 all: up
 

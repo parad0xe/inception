@@ -206,9 +206,8 @@ docker exec -it redis sh -c 'REDISCLI_AUTH=$(cat /run/secrets/redis_pass) redis-
 |---|---|---|
 | `inception_mariadb_data` | `/var/lib/mysql` | `~/data/mariadb` |
 | `inception_wordpress_data` | `/var/www/html` | `~/data/wordpress` |
-| `inception_redis_data` | `/data` | `~/data/redis` |
 
-NGINX mounts `inception_wordpress_data` read-only. Redis stores its snapshots (RDB) and its append-only file (AOF) in `/data/redis`.
+NGINX mounts `inception_wordpress_data` read-only.
 
 List and inspect the volumes:
 

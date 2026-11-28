@@ -47,7 +47,6 @@ if docker container inspect redis >/dev/null 2>&1; then
 	section "redis"
 	echo "service(redis): $(docker exec redis cat /proc/1/comm)"
 	docker inspect -f '{{.Name}} {{.HostConfig.RestartPolicy.Name}}' redis
-	docker volume inspect -f '{{.Name}} -> {{index .Options "device"}}' inception_redis_data
 	docker exec wordpress nc -zv redis 6379
 	if wp_cli plugin is-active redis-cache; then
 		wp_cli redis status | grep -E '^(Status|Ping):'

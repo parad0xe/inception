@@ -37,8 +37,6 @@ services:
       - bonus
     secrets:
       - redis_pass
-    volumes:
-      - redis_data:/data
     healthcheck:
       test: ["CMD-SHELL", "REDISCLI_AUTH=$$(cat /run/secrets/redis_pass) redis-cli ping | grep -q PONG"]
       interval: 5s
@@ -126,12 +124,6 @@ volumes:
       type: none
       o: bind
       device: ${HOME:?HOME must be set in env}/data/wordpress
-  redis_data:
-    driver: local
-    driver_opts:
-      type: none
-      o: bind
-      device: ${HOME:?HOME must be set in env}/data/redis
 
 networks:
   frontend:
