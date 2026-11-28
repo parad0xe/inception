@@ -2,8 +2,8 @@ FROM alpine:3.23
 
 RUN apk add --no-cache redis
 
-RUN mkdir -p /data/redis /data/log/ /etc/redis/\
-	&& chown redis:redis /data/redis/ /data/log/ /etc/redis/
+RUN mkdir -p /data \
+	&& chown redis:redis /data
 
 COPY ./conf/redis.conf /etc/redis/redis.conf.template
 COPY --from=shared helpers.sh /usr/local/bin/
