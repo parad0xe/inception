@@ -47,6 +47,15 @@ Each container only receives the values it uses.
 - Other values come from `.env` and are listed per service in `environment:`, instead of loading the whole file with `env_file:`
 
 
+#### WWW ownership
+
+The website files belong to a dedicated UID (`WWW_UID`). Only the services that write to the site use it.
+- The volume stores numbers, not names. `WWW_UID` is defined once in `.env` and passed as a build argument, used as both UID and GID
+- Each image maps this UID to its own account name. Permissions only depend on the number
+- WP-CLI runs with this UID through `su-exec`. Files are created with the right owner, and plugin code never runs as root
+- At every start, the entrypoint gives back to this UID the files that do not belong to it
+
+
 #### Startup order
 
 `depends_on` alone only waits for a container to start, not for its service to be ready. Each service with a healthcheck is used with `condition: service_healthy`:

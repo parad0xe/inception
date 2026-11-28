@@ -108,7 +108,7 @@ Usernames are set at the first start. Changing them in `srcs/.env` afterwards do
 The secret files are only read at installation. Change a password from the admin panel, or with WP-CLI, which prompts for it:
 
 ```bash
-docker exec -it wordpress wp --allow-root user update <username> --prompt=user_pass
+docker exec -it -u wordpress wordpress wp user update <username> --prompt=user_pass
 ```
 
 

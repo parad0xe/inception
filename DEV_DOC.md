@@ -38,8 +38,11 @@ Follow the [Configuration](README.md#configuration) steps of the README. This se
 | `WP_ADMIN_EMAIL` | WordPress | administrator email |
 | `WP_USER_NAME` | WordPress | author username |
 | `WP_USER_EMAIL` | WordPress | author email |
+| `WWW_UID` | WordPress (build) | UID and GID of the account that owns the website files |
 
 `MARIADB_DATABASE` and `MARIADB_USER_NAME` only accept letters, digits and `_`.
+
+Choose a `WWW_UID` outside 100-999 (Alpine system accounts) and different from your host UID.
 
 
 ### Secrets
@@ -62,6 +65,7 @@ Each file is mounted in `/run/secrets/<name>`, without the `.txt` extension. An 
 ```
 .
 ├── Makefile
+├── scripts/                # scripts run by the Makefile
 ├── secrets/                # password files, ignored by git
 └── srcs/
     ├── docker-compose.yml
@@ -93,13 +97,13 @@ The WordPress image pins its versions with build arguments:
 
 | Argument | Default |
 |---|---|
-| `WP_CLI_VERSION` | `2.12.0` |
-| `WORDPRESS_VERSION` | `7.1.5` |
+| `ARG_WP_CLI_VERSION` | `2.12.0` |
+| `ARG_WORDPRESS_VERSION` | `7.1.5` |
 
 Build with another version:
 
 ```bash
-docker compose -f srcs/docker-compose.yml build --build-arg WORDPRESS_VERSION=<version> wordpress
+docker compose -f srcs/docker-compose.yml build --build-arg ARG_WORDPRESS_VERSION=<version> wordpress
 ```
 
 `srcs/shared` is an additional build context. A change to `helpers.sh` rebuilds all the images.
@@ -109,7 +113,7 @@ docker compose -f srcs/docker-compose.yml build --build-arg WORDPRESS_VERSION=<v
 
 1. Declare the service with `profiles: [bonus]` in `docker-compose.yml`
 2. Add its data directory to `BONUS_VOLUMES` in the `Makefile`, if it has a volume
-3. Add its checks to `make info`, inside a `docker container inspect <name>` condition
+3. Add its checks to `scripts/info.sh`, inside a `docker container inspect <name>` condition
 
 
 ## Startup
@@ -139,12 +143,14 @@ Each entrypoint ends with `exec`. The service runs as PID 1 and receives the sto
 ### WordPress
 
 1. Reads the secrets and variables
-2. Copies the WordPress files into the volume if `.wp_deployed` is missing
-3. Creates `wp-config.php` if missing, then sets the database password. This step runs at every start
-4. Installs the site and creates the author account if missing
-5. Configures the Redis object cache, enabled only if Redis is reachable
-6. Gives the files to `nobody`
-7. Starts php-fpm
+2. Gives back to `wordpress` the files that do not belong to it. This step runs at every start
+3. Copies the WordPress files into the volume if `.wp_deployed` is missing
+4. Creates `wp-config.php` if missing, then sets the database password. This step runs at every start
+5. Installs the site and creates the author account if missing
+6. Configures the Redis object cache, enabled only if Redis is reachable
+7. Starts php-fpm, whose workers run as `wordpress`
+
+Steps 3 to 6 run as `wordpress` with `su-exec`.
 
 
 ### NGINX
