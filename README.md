@@ -74,6 +74,8 @@ Bonus services use the Compose profile `bonus`. The goal is to keep the mandator
 For Redis:
 - WordPress depends on Redis with `required: false`
 - `WP_REDIS_DISABLED` is true when the `redis` hostname does not resolve. WordPress then ignores the object cache instead of failing
+- Redis is an in-memory cache
+- `maxmemory` with `allkeys-lru` evicts the least recently used keys when the limit is reached
 
 
 ### Virtual Machines vs Docker
