@@ -54,6 +54,9 @@ services:
       context: requirements/wordpress
       additional_contexts:
         shared: shared
+      args:
+        ARG_WWW_UID: ${WWW_UID}
+        ARG_WWW_GID: ${WWW_UID}
     image: wordpress:inception-1.0.0
     container_name: wordpress
     depends_on:
