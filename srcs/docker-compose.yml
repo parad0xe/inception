@@ -132,7 +132,7 @@ services:
       - ftp_user_pass
     ports:
       - "2000:2000"
-      - "19100-19200:19100-19200"
+      - "19100-19110:19100-19110"
     volumes:
       - wordpress_data:/data
     restart: unless-stopped
