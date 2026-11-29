@@ -33,7 +33,7 @@ Bridge networks:
 - `backend` connects WordPress and the internal services (MariaDB, bonus services). It is `internal: true`: MariaDB has no access to the outside
 - `ftp` only contains the FTP service
 
-The goal is to limit what each service can reach. WordPress is the only service on both `www` and `backend`. The services publishing a port (NGINX on `443`, FTP on `2000`) cannot reach the backend services.
+The goal is to limit what each service can reach. WordPress is the only service on both `www` and `backend`. The services publishing a port (NGINX on `443`, FTP on `2000` and its passive ports) cannot reach the backend services.
 
 
 #### Shared build context
