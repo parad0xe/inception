@@ -8,52 +8,122 @@ wp_cli() {
 	docker exec wordpress sh -c 'exec su-exec "$WWW_USER" wp "$@"' wp "$@"
 }
 
+is_active() {
+	echo "$ACTIVE_SERVICES" | grep -qx "$1"
+}
+
 section() {
 	echo
 	echo "== $1"
 }
 
-section "wordpress users"
-wp_cli user list --fields=user_login,roles
+item() {
+	printf '%-26s %s\n' "$1" "$2"
+}
 
-section "wordpress url and version"
-echo "domain: $(wp_cli option get siteurl)"
-echo "version: $(wp_cli core version)"
-
-section "mariadb reaches wordpress:9000"
-docker exec mariadb nc -zv wordpress 9000
-
-section "nginx reaches wordpress:9000"
-docker exec nginx nc -zv wordpress 9000
-
-section "pid 1"
-for container in $ACTIVE_SERVICES; do
-	echo "service($container): $(docker exec "$container" cat /proc/1/comm)"
-done
-
-section "restart policy"
-docker inspect -f '{{.Name}} {{.HostConfig.RestartPolicy.Name}}' $ACTIVE_SERVICES
-
-section "volumes"
-docker volume inspect -f '{{.Name}} -> {{index .Options "device"}}' \
-	inception_mariadb_data inception_wordpress_data
-
-section "networks"
-docker network inspect \
-	-f '{{.Name}} (internal: {{.Internal}}): {{range .Containers}}{{.Name}} {{.IPv4Address}}  {{end}}' \
-	inception_frontend inception_backend
-
-if docker container inspect redis >/dev/null 2>&1; then
-	section "redis"
-	echo "service(redis): $(docker exec redis cat /proc/1/comm)"
-	docker inspect -f '{{.Name}} {{.HostConfig.RestartPolicy.Name}}' redis
-	docker exec wordpress nc -zv redis 6379
-	if wp_cli plugin is-active redis-cache; then
-		wp_cli redis status | grep -E '^(Status|Ping):'
+reach() {
+	if docker exec "$1" nc -z -w 2 "$2" "$3" 2>/dev/null; then
+		item "$1 -> $2:$3" "open"
 	else
-		echo "redis-cache plugin is not active"
+		item "$1 -> $2:$3" "closed"
 	fi
-fi
+}
 
-section "images"
-$COMPOSE images
+used_volumes() {
+	for service in $ACTIVE_SERVICES; do
+		docker inspect -f '{{range .Mounts}}{{if eq .Type "volume"}}{{println .Name}}{{end}}{{end}}' "$service"
+	done | sort -u
+}
+
+used_networks() {
+	for service in $ACTIVE_SERVICES; do
+		docker inspect -f '{{range $name, $_ := .NetworkSettings.Networks}}{{println $name}}{{end}}' "$service"
+	done | sort -u
+}
+
+show_services() {
+	local pid1
+	local restart
+
+	section "services"
+	for service in $ACTIVE_SERVICES; do
+		pid1=$(docker exec "$service" cat /proc/1/comm)
+		restart=$(docker inspect -f '{{.HostConfig.RestartPolicy.Name}}' "$service")
+		item "$service" "pid1=$pid1 restart=$restart"
+	done
+}
+
+show_connectivity() {
+	section "connectivity"
+	reach mariadb wordpress 9000
+	reach nginx wordpress 9000
+	if is_active redis; then
+		reach wordpress redis 6379
+	fi
+	if is_active ftp; then
+		reach ftp 127.0.0.1 2000
+	fi
+}
+
+show_wordpress() {
+	section "wordpress"
+	item "url" "$(wp_cli option get siteurl)"
+	item "version" "$(wp_cli core version)"
+	wp_cli user list --fields=user_login,roles --format=csv | tail -n +2 |
+		while IFS=, read -r login roles; do
+			item "user $login" "$roles"
+		done
+}
+
+show_redis() {
+	is_active redis || return 0
+
+	section "redis"
+	if ! wp_cli plugin is-active redis-cache; then
+		item "object cache" "redis-cache plugin is not active"
+		return 0
+	fi
+	wp_cli redis status | grep -E '^(Status|Ping):' |
+		while IFS=: read -r key value; do
+			item "$(echo "$key" | tr '[:upper:]' '[:lower:]')" "${value# }"
+		done
+}
+
+show_volumes() {
+	section "volumes"
+	for volume in $(used_volumes); do
+		item "$volume" "$(docker volume inspect -f '{{index .Options "device"}}' "$volume")"
+	done
+}
+
+show_networks() {
+	local internal
+	local members
+
+	section "networks"
+	for network in $(used_networks); do
+		internal=$(docker network inspect -f '{{.Internal}}' "$network")
+		members=$(docker network inspect -f '{{range .Containers}}{{.Name}} {{end}}' "$network")
+		item "$network" "internal=$internal $members"
+	done
+}
+
+show_images() {
+	local image
+	local size
+
+	section "images"
+	for service in $ACTIVE_SERVICES; do
+		image=$(docker inspect -f '{{.Config.Image}}' "$service")
+		size=$(docker image inspect -f '{{.Size}}' "$image" | awk '{ printf "%.1f MB", $1 / 1000 / 1000 }')
+		item "$service" "$image $size"
+	done
+}
+
+show_services
+show_connectivity
+show_wordpress
+show_redis
+show_volumes
+show_networks
+show_images
