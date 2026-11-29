@@ -180,7 +180,7 @@ Steps 3 to 6 run as `wordpress` with `su-exec`.
 
 Steps 2 to 4 run at every start.
 
-Passive transfers use the ports `19100` to `19200`, published with the command port `2000`.
+Passive transfers use the ports `19100` to `19110`, published with the command port `2000`.
 
 
 ## Containers
