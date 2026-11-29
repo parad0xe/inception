@@ -28,8 +28,8 @@ Inception is a project that uses Docker containers built from custom images to s
 
 #### Networks
 
-Two bridge networks:
-- `frontend` connects NGINX and WordPress
+Bridge networks:
+- `www` connects NGINX and WordPress
 - `backend` connects WordPress and the internal services (MariaDB, bonus services). It is `internal: true`: MariaDB has no access to the outside
 
 The goal is to limit what each service can reach. WordPress is the only service on both networks. NGINX, the only service publishing a port (`443`), cannot reach the backend services.
