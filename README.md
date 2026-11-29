@@ -31,8 +31,9 @@ Inception is a project that uses Docker containers built from custom images to s
 Bridge networks:
 - `www` connects NGINX and WordPress
 - `backend` connects WordPress and the internal services (MariaDB, bonus services). It is `internal: true`: MariaDB has no access to the outside
+- `ftp` only contains the FTP service
 
-The goal is to limit what each service can reach. WordPress is the only service on both networks. NGINX, the only service publishing a port (`443`), cannot reach the backend services.
+The goal is to limit what each service can reach. WordPress is the only service on both `www` and `backend`. The services publishing a port (NGINX on `443`, FTP on `2000`) cannot reach the backend services.
 
 
 #### Shared build context
@@ -76,6 +77,10 @@ For Redis:
 - `WP_REDIS_DISABLED` is true when the `redis` hostname does not resolve. WordPress then ignores the object cache instead of failing
 - Redis is an in-memory cache
 - `maxmemory` with `allkeys-lru` evicts the least recently used keys when the limit is reached
+
+For FTP:
+- The FTP account uses `WWW_UID`: files sent by FTP and by WordPress have the same owner
+- vsftpd runs with `init: true`: `docker-init` forwards the stop signal to it
 
 
 ### Virtual Machines vs Docker
@@ -146,7 +151,7 @@ Create one file per password in `secrets/`. Each file must contain a non-empty v
 ```bash
 # Requires openssl
 mkdir -p secrets
-for s in mariadb_root_pass mariadb_user_pass wp_admin_pass wp_user_pass redis_pass; do
+for s in mariadb_root_pass mariadb_user_pass wp_admin_pass wp_user_pass redis_pass ftp_user_pass; do
 	openssl rand -hex 16 > secrets/$s.txt
 done
 ```
