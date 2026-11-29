@@ -38,7 +38,8 @@ Follow the [Configuration](README.md#configuration) steps of the README. This se
 | `WP_ADMIN_EMAIL` | WordPress | administrator email |
 | `WP_USER_NAME` | WordPress | author username |
 | `WP_USER_EMAIL` | WordPress | author email |
-| `WWW_UID` | WordPress (build) | UID and GID of the account that owns the website files |
+| `WWW_UID` | WordPress (build), FTP | UID and GID of the account that owns the website files |
+| `FTP_USER_NAME` | FTP | FTP account username |
 
 `MARIADB_DATABASE` and `MARIADB_USER_NAME` only accept letters, digits and `_`.
 
@@ -54,6 +55,7 @@ Choose a `WWW_UID` outside 100-999 (Alpine system accounts) and different from y
 | `secrets/wp_admin_pass.txt` | WordPress |
 | `secrets/wp_user_pass.txt` | WordPress |
 | `secrets/redis_pass.txt` | Redis, WordPress |
+| `secrets/ftp_user_pass.txt` | FTP |
 
 WordPress always receives `redis_pass`. The file is required even without the bonus.
 
@@ -126,8 +128,9 @@ Services start in order, each one waiting for the previous one to be healthy: Ma
 | WordPress | php-fpm listens on port `9000` |
 | Nginx | None |
 | Redis | authenticated `redis-cli ping` returns `PONG` |
+| FTP | None |
 
-Each entrypoint ends with `exec`. The service runs as PID 1 and receives the stop signal from Docker.
+Each entrypoint ends with `exec`. The service runs as PID 1, except FTP: it runs under `docker-init` (`init: true`), because vsftpd ignores `SIGTERM` as PID 1.
 
 `.db_installed` and `.wp_deployed` prevent a second initialization. If a data directory is not empty but has no marker, the entrypoint stops. Run `make fclean` to start from a clean state.
 
@@ -165,6 +168,19 @@ Steps 3 to 6 run as `wordpress` with `su-exec`.
 1. Reads the secrets
 2. Generates the configuration from the template and the secrets. This step runs at every start
 3. Starts `redis-server`
+
+
+### FTP
+
+1. Reads the secrets and variables
+2. Looks up the account that has `WWW_UID`: creates it if it does not exist, recreates it if its name is not `FTP_USER_NAME`
+3. Applies the password
+4. Writes the account to the vsftpd user list
+5. Starts vsftpd
+
+Steps 2 to 4 run at every start.
+
+Passive transfers use the ports `19100` to `19110`, published with the command port `2000`.
 
 
 ## Containers
@@ -207,7 +223,7 @@ docker exec -it redis sh -c 'REDISCLI_AUTH=$(cat /run/secrets/redis_pass) redis-
 | `inception_mariadb_data` | `/var/lib/mysql` | `~/data/mariadb` |
 | `inception_wordpress_data` | `/var/www/html` | `~/data/wordpress` |
 
-NGINX mounts `inception_wordpress_data` read-only.
+NGINX mounts `inception_wordpress_data` read-only. FTP mounts it in `/data`.
 
 List and inspect the volumes:
 

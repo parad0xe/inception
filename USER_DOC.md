@@ -29,6 +29,7 @@ The stack runs three mandatory services:
 | Service | Role | Reachable from |
 |---|---|---|
 | Redis | object cache for WordPress | WordPress, MariaDB |
+| FTP | access to the website files (port `2000`) | outside |
 
 
 ## Usage
@@ -78,6 +79,7 @@ make fclean
 |---|---|
 | Website | `https://<DOMAIN_NAME>` |
 | Admin panel | `https://<DOMAIN_NAME>/wp-admin` |
+| FTP (bonus) | `ftp://<DOMAIN_NAME>:2000` |
 
 The site is only served over HTTPS. The browser shows a warning because the certificate is self-signed: accept it to continue.
 
@@ -94,13 +96,14 @@ The site is only served over HTTPS. The browser shows a warning because the cert
 | MariaDB user | `MARIADB_USER_NAME` in `srcs/.env` | `secrets/mariadb_user_pass.txt` |
 | MariaDB root | `root` | `secrets/mariadb_root_pass.txt` |
 | Redis (bonus) | `default` | `secrets/redis_pass.txt` |
+| FTP (bonus) | `FTP_USER_NAME` in `srcs/.env` | `secrets/ftp_user_pass.txt` |
 
 MariaDB root can only connect from inside the `mariadb` container.
 
 
 ### Update
 
-Usernames are set at the first start. Changing them in `srcs/.env` afterwards does not rename the accounts.
+WordPress and MariaDB usernames are set at the first start. Changing them in `srcs/.env` afterwards does not rename the accounts. The FTP account follows `srcs/.env` at every start.
 
 
 #### WordPress passwords

@@ -55,8 +55,8 @@ show_services() {
 
 show_connectivity() {
 	section "connectivity"
-	reach mariadb wordpress 9000
 	reach nginx wordpress 9000
+	reach wordpress mariadb 3306
 	if is_active redis; then
 		reach wordpress redis 6379
 	fi
