@@ -88,7 +88,7 @@ services:
       start_period: 30s
     restart: unless-stopped
     networks:
-      - frontend
+      - www
       - backend
 
   nginx:
@@ -109,7 +109,7 @@ services:
       - wordpress_data:/var/www/html:ro
     restart: unless-stopped
     networks:
-      - frontend
+      - www
 
 volumes:
   mariadb_data:
@@ -126,7 +126,7 @@ volumes:
       device: ${HOME:?HOME must be set in env}/data/wordpress
 
 networks:
-  frontend:
+  www:
     driver: bridge
   backend:
     driver: bridge
