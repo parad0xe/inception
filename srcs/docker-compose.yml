@@ -111,6 +111,33 @@ services:
     networks:
       - www
 
+  ftp:
+    init: true
+    build:
+      context: requirements/ftp
+      additional_contexts:
+        shared: shared
+    image: ftp:inception-1.0.0
+    container_name: ftp
+    depends_on:
+      wordpress:
+        condition: service_healthy
+    environment:
+      WWW_UID: ${WWW_UID}
+      WWW_GID: ${WWW_UID}
+      FTP_USER_NAME: ${FTP_USER_NAME}
+    profiles:
+      - bonus
+    secrets:
+      - ftp_user_pass
+    ports:
+      - "2000:2000"
+    volumes:
+      - wordpress_data:/data
+    restart: unless-stopped
+    networks:
+      - ftp
+
 volumes:
   mariadb_data:
     driver: local
@@ -128,6 +155,8 @@ volumes:
 networks:
   www:
     driver: bridge
+  ftp:
+    driver: bridge
   backend:
     driver: bridge
     internal: true
@@ -143,3 +172,5 @@ secrets:
     file: ../secrets/wp_user_pass.txt
   redis_pass:
     file: ../secrets/redis_pass.txt
+  ftp_user_pass:
+    file: ../secrets/ftp_user_pass.txt
