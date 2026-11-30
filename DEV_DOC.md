@@ -128,7 +128,6 @@ Changing the version requires the checksum of the new file.
 
 1. Declare the service with `profiles: [bonus]` in `docker-compose.yml`
 2. Add its data directory to `BONUS_VOLUMES` in the `Makefile`, if it has a volume
-3. Add its checks to `scripts/info.sh`, inside a `docker container inspect <name>` condition
 
 
 ## Startup
@@ -163,11 +162,12 @@ Each entrypoint ends with `exec`. The service runs as PID 1, except FTP: it runs
 2. Gives back to `wordpress` the files that do not belong to it. This step runs at every start
 3. Copies the WordPress files into the volume if `.wp_deployed` is missing
 4. Creates `wp-config.php` if missing, then sets the database password. This step runs at every start
-5. Installs the site and creates the author account if missing
-6. Configures the Redis object cache, enabled only if Redis is reachable
-7. Starts php-fpm, whose workers run as `wordpress`
+5. Writes the Redis settings, with the object cache disabled if Redis is not reachable. This step runs at every start
+6. Installs the site and creates the author account if missing
+7. Enables the Redis object cache if Redis is reachable
+8. Starts php-fpm, whose workers run as `wordpress`
 
-Steps 3 to 6 run as `wordpress` with `su-exec`.
+Steps 3 to 7 run as `wordpress` with `su-exec`.
 
 
 ### NGINX
