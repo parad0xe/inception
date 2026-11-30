@@ -42,3 +42,40 @@ sql_assert_name() {
 host_exists() {
 	timeout 1 getent hosts "$1" >/dev/null 2>&1
 }
+
+config_user() {
+	local uid="$1"
+	local gid="$2"
+	local username="$3"
+	local userpass="$4"
+	local home="$5"
+	local create="0"
+	local lastuser
+	local output
+
+	lastuser=$(awk -F: -v uid="$uid" '$3 == uid { print $1 }' /etc/passwd)
+
+	if [ -n "$lastuser" ]; then
+		if [ "$lastuser" != "$username" ]; then
+			deluser "$lastuser"
+			create="1"
+		fi
+	else
+		create="1"
+	fi
+
+	if [ "$create" = "1" ]; then
+		addgroup -g "$gid" "$username"
+		if [ -n "$home" ]; then
+			adduser -u "$uid" -G "$username" -H -h "$home" -D -s /bin/sh "$username"
+		else
+			adduser -u "$uid" -G "$username" -D -s /bin/sh "$username"
+		fi
+		echo "user $username created"
+	fi
+
+	if ! output=$(printf '%s:%s\n' "$username" "$userpass" | chpasswd 2>&1); then
+		echo "$output" >&2
+		return 1
+	fi
+}
