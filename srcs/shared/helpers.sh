@@ -38,3 +38,7 @@ sql_assert_name() {
 			;;
 	esac
 }
+
+host_exists() {
+	timeout 1 getent hosts "$1" >/dev/null 2>&1
+}
