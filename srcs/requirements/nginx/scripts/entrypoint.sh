@@ -4,19 +4,15 @@ set -e
 
 . /usr/local/bin/helpers.sh
 
-SERVER_CONF_PATH="/etc/nginx/http.d/wordpress-server.conf"
+SERVER_CONF_PATH="/etc/nginx/http.d/server.conf"
+HTPASSWD_PATH="/etc/nginx/.htpasswd"
 
-load_config() {
-	ENV_DOMAIN_NAME=$(get_env "DOMAIN_NAME")
-}
-
-configure_wordpress_server() {
-	sed -i "s/::DOMAIN_NAME::/$ENV_DOMAIN_NAME/g" $SERVER_CONF_PATH 
-}
+ENV_DOMAIN_NAME=$(get_env "DOMAIN_NAME")
+ENV_ADMINER_HOST=$(get_env "ADMINER_HOST")
 
 generate_ssl_certificate() {
-	local keypath="/etc/ssl/private/wordpress-server.key"
-	local crtpath="/etc/ssl/certs/wordpress-server.crt"
+	local keypath="/etc/ssl/private/server.key"
+	local crtpath="/etc/ssl/certs/server.crt"
 
 	if [ ! -f "$crtpath" ] || [ ! -f "$keypath" ]; then
 		openssl req -x509 -newkey rsa:2048 \
@@ -28,8 +24,27 @@ generate_ssl_certificate() {
 	fi
 }
 
-load_config
-configure_wordpress_server
+generate_adminer_htpasswd() {
+	local username
+	local password
+	local output
+
+	if ! host_exists "$ENV_ADMINER_HOST"; then
+		return 0
+	fi
+
+	username=$(get_env "ADMINER_USER_NAME")
+	password=$(get_secret "/run/secrets/adminer_user_pass")
+
+	if ! output=$(printf '%s' "$password" | htpasswd -B -C 10 -i -c "$HTPASSWD_PATH" "$username" 2>&1); then
+		echo "$output" >&2
+		return 1
+	fi
+}
+
 generate_ssl_certificate
+generate_adminer_htpasswd
+
+sed -i "s/::DOMAIN_NAME::/$ENV_DOMAIN_NAME/g" "$SERVER_CONF_PATH"
 
 exec nginx

@@ -40,6 +40,7 @@ Follow the [Configuration](README.md#configuration) steps of the README. This se
 | `WP_USER_EMAIL` | WordPress | author email |
 | `WWW_UID` | WordPress (build), FTP | UID and GID of the account that owns the website files |
 | `FTP_USER_NAME` | FTP | FTP account username |
+| `ADMINER_USER_NAME` | NGINX | Adminer HTTP authentication username |
 
 `MARIADB_DATABASE` and `MARIADB_USER_NAME` only accept letters, digits and `_`.
 
@@ -56,8 +57,11 @@ Choose a `WWW_UID` outside 100-999 (Alpine system accounts) and different from y
 | `secrets/wp_user_pass.txt` | WordPress |
 | `secrets/redis_pass.txt` | Redis, WordPress |
 | `secrets/ftp_user_pass.txt` | FTP |
+| `secrets/adminer_user_pass.txt` | NGINX |
 
 WordPress always receives `redis_pass`. The file is required even without the bonus.
+
+NGINX always receives `adminer_user_pass`. The file is required even without the bonus.
 
 Each file is mounted in `/run/secrets/<name>`, without the `.txt` extension. An entrypoint stops if a secret or a variable is missing or empty.
 
@@ -108,6 +112,15 @@ Build with another version:
 docker compose -f srcs/docker-compose.yml build --build-arg ARG_WORDPRESS_VERSION=<version> wordpress
 ```
 
+The Adminer image pins its version with build arguments:
+
+| Argument | Default |
+|---|---|
+| `ARG_ADMINER_VERSION` | `6.3.1` |
+| `ARG_ADMINER_SHA256SUM` | checksum of `adminer-6.3.1.php` |
+
+Changing the version requires the checksum of the new file.
+
 `srcs/shared` is an additional build context. A change to `helpers.sh` rebuilds all the images.
 
 
@@ -129,6 +142,7 @@ Services start in order, each one waiting for the previous one to be healthy: Ma
 | Nginx | None |
 | Redis | authenticated `redis-cli ping` returns `PONG` |
 | FTP | None |
+| Adminer | php-fpm listens on port `9000` |
 
 Each entrypoint ends with `exec`. The service runs as PID 1, except FTP: it runs under `docker-init` (`init: true`), because vsftpd ignores `SIGTERM` as PID 1.
 
@@ -158,9 +172,10 @@ Steps 3 to 6 run as `wordpress` with `su-exec`.
 
 ### NGINX
 
-1. Writes `DOMAIN_NAME` into the server configuration
-2. Generates a self-signed certificate if missing
-3. Starts NGINX
+1. Generates a self-signed certificate if missing
+2. Creates the Adminer authentication file with bcrypt if the `adminer` hostname resolves. This step runs at every start
+3. Writes `DOMAIN_NAME` into the server configuration
+4. Starts NGINX
 
 
 ### Redis
@@ -181,6 +196,13 @@ Steps 3 to 6 run as `wordpress` with `su-exec`.
 Steps 2 to 4 run at every start.
 
 Passive transfers use the ports `19100` to `19110`, published with the command port `2000`.
+
+
+### Adminer
+
+1. Starts php-fpm
+
+NGINX sends every request under `/adminer/` to `/var/www/html/adminer.php` in the `adminer` container.
 
 
 ## Containers
