@@ -29,7 +29,7 @@ generate_adminer_htpasswd() {
 	local password
 	local output
 
-	if ! getent hosts "$ENV_ADMINER_HOST" >/dev/null; then
+	if ! host_exists "$ENV_ADMINER_HOST"; then
 		return 0
 	fi
 
