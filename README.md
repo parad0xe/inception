@@ -29,7 +29,7 @@ Inception is a project that uses Docker containers built from custom images to s
 #### Networks
 
 Bridge networks:
-- `www` connects NGINX, WordPress and Adminer
+- `www` connects NGINX and the services it serves (WordPress, web bonus services)
 - `backend` connects WordPress and the internal services (MariaDB, bonus services). It is `internal: true`: MariaDB has no access to the outside
 - `ftp` only contains the FTP service
 
@@ -86,6 +86,11 @@ For FTP:
 For Adminer:
 - NGINX serves it under `/adminer/` on port `443`, behind an HTTP basic authentication: the stack keeps a single HTTPS entry point
 - NGINX resolves `adminer` at request time through the Docker DNS, and creates the authentication file only when Adminer runs. Without the bonus, NGINX starts and `/adminer/` refuses every request
+
+For the static site:
+- A Game of Life written in HTML, CSS and JavaScript, served by the BusyBox HTTP server (`httpd`) as `nobody`
+- NGINX forwards `/site/` to it on port `443` and resolves `site` at request time through the Docker DNS. Without the bonus, `/site/` answers `502`
+- `httpd` runs with `init: true`: `docker-init` forwards the stop signal to it
 
 
 ### Virtual Machines vs Docker

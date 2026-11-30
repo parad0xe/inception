@@ -142,8 +142,9 @@ Services start in order, each one waiting for the previous one to be healthy: Ma
 | Redis | authenticated `redis-cli ping` returns `PONG` |
 | FTP | None |
 | Adminer | php-fpm listens on port `9000` |
+| Static site | None |
 
-Each entrypoint ends with `exec`. The service runs as PID 1, except FTP: it runs under `docker-init` (`init: true`), because vsftpd ignores `SIGTERM` as PID 1.
+Each entrypoint ends with `exec`. The service runs as PID 1, except FTP and the static site: they run under `docker-init` (`init: true`), because vsftpd and `httpd` ignore `SIGTERM` as PID 1.
 
 `.db_installed` and `.wp_deployed` prevent a second initialization. If a data directory is not empty but has no marker, the entrypoint stops. Run `make fclean` to start from a clean state.
 
@@ -203,6 +204,13 @@ Passive transfers use the ports `19100` to `19110`, published with the command p
 1. Starts php-fpm
 
 NGINX sends every request under `/adminer/` to `/var/www/html/adminer.php` in the `adminer` container.
+
+
+### Static site
+
+1. Starts `httpd` as `nobody` on port `8080`
+
+NGINX forwards `/site/<path>` to the `site` container as `/<path>`.
 
 
 ## Containers

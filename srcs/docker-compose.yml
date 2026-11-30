@@ -167,6 +167,18 @@ services:
     networks:
       - ftp
 
+  site:
+    init: true
+    build:
+      context: requirements/site
+    image: site:inception-1.0.0
+    container_name: site
+    profiles:
+      - bonus
+    restart: unless-stopped
+    networks:
+      - www
+
 volumes:
   mariadb_data:
     driver: local
