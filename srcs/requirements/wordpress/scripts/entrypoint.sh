@@ -96,12 +96,13 @@ create_user() {
 configure_redis() {
 	wp_cli config set WP_REDIS_HOST "$ENV_REDIS_HOST" --quiet
 	wp_cli config set WP_REDIS_PASSWORD "['default', '$S_REDIS_PASS']" --raw --quiet
-	wp_cli config set WP_REDIS_DISABLED \
-		"gethostbyname('$ENV_REDIS_HOST') === '$ENV_REDIS_HOST'" --raw --quiet
 
-	if ! getent hosts "$ENV_REDIS_HOST" >/dev/null; then
+	if ! host_exists "$ENV_REDIS_HOST"; then
+		wp_cli config set WP_REDIS_DISABLED true --raw --quiet
 		return 0
 	fi
+
+	wp_cli config set WP_REDIS_DISABLED false --raw --quiet
 
 	if ! wp_cli plugin is-installed redis-cache; then
 		wp_cli plugin install redis-cache
