@@ -6,7 +6,28 @@ set -e
 
 ROOTDIR="/var/www/html"
 
+S_MARIADB_USER_PASS=$(get_secret "/run/secrets/mariadb_user_pass")
+S_WP_ADMIN_PASS=$(get_secret "/run/secrets/wp_admin_pass")
+S_WP_USER_PASS=$(get_secret "/run/secrets/wp_user_pass")
+S_REDIS_PASS=$(get_secret "/run/secrets/redis_pass")
+
+ENV_MARIADB_DATABASE=$(get_env "MARIADB_DATABASE")
+sql_assert_name "$ENV_MARIADB_DATABASE"
+
+ENV_MARIADB_USER_NAME=$(get_env "MARIADB_USER_NAME")
+sql_assert_name "$ENV_MARIADB_USER_NAME"
+
+ENV_DOMAIN_NAME=$(get_env "DOMAIN_NAME")
+ENV_WP_TITLE=$(get_env "WP_TITLE")
+ENV_WP_ADMIN_NAME=$(get_env "WP_ADMIN_NAME")
+ENV_WP_ADMIN_EMAIL=$(get_env "WP_ADMIN_EMAIL")
+ENV_WP_USER_NAME=$(get_env "WP_USER_NAME")
+ENV_WP_USER_EMAIL=$(get_env "WP_USER_EMAIL")
+
+ENV_WWW_USER=$(get_env "WWW_USER")
 ENV_REDIS_HOST=$(get_env "REDIS_HOST")
+
+WP_URL="https://$ENV_DOMAIN_NAME"
 
 REDIS_AVAILABLE="false"
 if host_exists "$ENV_REDIS_HOST"; then
@@ -19,30 +40,6 @@ as_www_user() {
 
 wp_cli() {
 	as_www_user wp --path="$ROOTDIR" "$@"
-}
-
-load_config() {
-	S_MARIADB_USER_PASS=$(get_secret "/run/secrets/mariadb_user_pass")
-	S_WP_ADMIN_PASS=$(get_secret "/run/secrets/wp_admin_pass")
-	S_WP_USER_PASS=$(get_secret "/run/secrets/wp_user_pass")
-	S_REDIS_PASS=$(get_secret "/run/secrets/redis_pass")
-
-	ENV_MARIADB_DATABASE=$(get_env "MARIADB_DATABASE")
-	sql_assert_name "$ENV_MARIADB_DATABASE"
-
-	ENV_MARIADB_USER_NAME=$(get_env "MARIADB_USER_NAME")
-	sql_assert_name "$ENV_MARIADB_USER_NAME"
-
-	ENV_DOMAIN_NAME=$(get_env "DOMAIN_NAME")
-	ENV_WP_TITLE=$(get_env "WP_TITLE")
-	ENV_WP_ADMIN_NAME=$(get_env "WP_ADMIN_NAME")
-	ENV_WP_ADMIN_EMAIL=$(get_env "WP_ADMIN_EMAIL")
-	ENV_WP_USER_NAME=$(get_env "WP_USER_NAME")
-	ENV_WP_USER_EMAIL=$(get_env "WP_USER_EMAIL")
-
-	ENV_WWW_USER=$(get_env "WWW_USER")
-
-	WP_URL="https://$ENV_DOMAIN_NAME"
 }
 
 prepare_volume() {
@@ -121,7 +118,6 @@ enable_redis_cache() {
 	[ -f "$ROOTDIR/wp-content/object-cache.php" ] || wp_cli redis enable
 }
 
-load_config
 prepare_volume
 deploy_files
 create_config
