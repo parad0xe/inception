@@ -6,6 +6,13 @@ set -e
 
 ROOTDIR="/var/www/html"
 
+ENV_REDIS_HOST=$(get_env "REDIS_HOST")
+
+REDIS_AVAILABLE="false"
+if host_exists "$ENV_REDIS_HOST"; then
+	REDIS_AVAILABLE="true"
+fi
+
 as_www_user() {
 	su-exec "$ENV_WWW_USER" "$@"
 }
@@ -32,8 +39,6 @@ load_config() {
 	ENV_WP_ADMIN_EMAIL=$(get_env "WP_ADMIN_EMAIL")
 	ENV_WP_USER_NAME=$(get_env "WP_USER_NAME")
 	ENV_WP_USER_EMAIL=$(get_env "WP_USER_EMAIL")
-
-	ENV_REDIS_HOST=$(get_env "REDIS_HOST")
 
 	ENV_WWW_USER=$(get_env "WWW_USER")
 
@@ -97,12 +102,17 @@ configure_redis() {
 	wp_cli config set WP_REDIS_HOST "$ENV_REDIS_HOST" --quiet
 	wp_cli config set WP_REDIS_PASSWORD "['default', '$S_REDIS_PASS']" --raw --quiet
 
-	if ! host_exists "$ENV_REDIS_HOST"; then
+	if [ "$REDIS_AVAILABLE" = "true" ]; then
+		wp_cli config set WP_REDIS_DISABLED false --raw --quiet
+	else
 		wp_cli config set WP_REDIS_DISABLED true --raw --quiet
+	fi
+}
+
+enable_redis_cache() {
+	if [ "$REDIS_AVAILABLE" != "true" ]; then
 		return 0
 	fi
-
-	wp_cli config set WP_REDIS_DISABLED false --raw --quiet
 
 	if ! wp_cli plugin is-installed redis-cache; then
 		wp_cli plugin install redis-cache
@@ -115,8 +125,9 @@ load_config
 prepare_volume
 deploy_files
 create_config
+configure_redis
 install_site
 create_user
-configure_redis
+enable_redis_cache
 
 exec php-fpm84 -F
