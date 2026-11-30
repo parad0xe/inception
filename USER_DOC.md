@@ -31,6 +31,7 @@ The stack runs three mandatory services:
 | Redis | object cache for WordPress |
 | FTP | access to the website files (port `2000`) |
 | Adminer | database administration |
+| Static site | Game of Life in HTML, CSS and JavaScript |
 
 
 ## Usage
@@ -82,6 +83,7 @@ make fclean
 | Admin panel | `https://<DOMAIN_NAME>/wp-admin` |
 | FTP (bonus) | `ftp://<DOMAIN_NAME>:2000` |
 | Adminer (bonus) | `https://<DOMAIN_NAME>/adminer/` |
+| Static site (bonus) | `https://<DOMAIN_NAME>/site/` |
 
 The site is only served over HTTPS. The browser shows a warning because the certificate is self-signed: accept it to continue.
 
