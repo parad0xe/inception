@@ -29,11 +29,11 @@ Inception is a project that uses Docker containers built from custom images to s
 #### Networks
 
 Bridge networks:
-- `www` connects NGINX and WordPress
+- `www` connects NGINX, WordPress and Adminer
 - `backend` connects WordPress and the internal services (MariaDB, bonus services). It is `internal: true`: MariaDB has no access to the outside
 - `ftp` only contains the FTP service
 
-The goal is to limit what each service can reach. WordPress is the only service on both `www` and `backend`. The services publishing a port (NGINX on `443`, FTP on `2000` and its passive ports) cannot reach the backend services.
+The goal is to limit what each service can reach. WordPress and Adminer are the only services on `backend` with another network. The services publishing a port (NGINX on `443`, FTP on `2000` and its passive ports) cannot reach the backend services.
 
 
 #### Shared build context
@@ -63,6 +63,7 @@ The website files belong to a dedicated UID (`WWW_UID`). Only the services that 
 - WordPress waits until the MariaDB server responds (`mariadb-admin ping`), since it needs the database to install the site
 - NGINX waits until php-fpm listens on port `9000`. The WordPress entrypoint starts php-fpm only after the installation
 - With the bonus, WordPress also waits for Redis to answer an authenticated `PING`
+- With the bonus, NGINX also waits for Adminer to listen on port `9000`
 
 
 #### Bonus services
@@ -81,6 +82,10 @@ For Redis:
 For FTP:
 - The FTP account uses `WWW_UID`: files sent by FTP and by WordPress have the same owner
 - vsftpd runs with `init: true`: `docker-init` forwards the stop signal to it
+
+For Adminer:
+- NGINX serves it under `/adminer/` on port `443`, behind an HTTP basic authentication: the stack keeps a single HTTPS entry point
+- NGINX resolves `adminer` at request time through the Docker DNS, and creates the authentication file only when Adminer runs. Without the bonus, NGINX starts and `/adminer/` refuses every request
 
 
 ### Virtual Machines vs Docker
@@ -151,7 +156,7 @@ Create one file per password in `secrets/`. Each file must contain a non-empty v
 ```bash
 # Requires openssl
 mkdir -p secrets
-for s in mariadb_root_pass mariadb_user_pass wp_admin_pass wp_user_pass redis_pass ftp_user_pass; do
+for s in mariadb_root_pass mariadb_user_pass wp_admin_pass wp_user_pass redis_pass ftp_user_pass adminer_user_pass; do
 	openssl rand -hex 16 > secrets/$s.txt
 done
 ```

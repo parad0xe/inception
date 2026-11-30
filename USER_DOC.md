@@ -18,18 +18,19 @@ This document explains how to use the Inception stack. For the initial setup, se
 
 The stack runs three mandatory services:
 
-| Service | Role | Reachable from |
-|---|---|---|
-| NGINX | HTTPS entry point (port `443`) | outside |
-| WordPress | website, served by php-fpm | NGINX only |
-| MariaDB | database | WordPress, bonus services on backend |
+| Service | Role |
+|---|---|
+| NGINX | HTTPS entry point (port `443`) |
+| WordPress | website, served by php-fpm |
+| MariaDB | database |
 
 `make bonus` adds the bonus services:
 
-| Service | Role | Reachable from |
-|---|---|---|
-| Redis | object cache for WordPress | WordPress, MariaDB |
-| FTP | access to the website files (port `2000`) | outside |
+| Service | Role |
+|---|---|
+| Redis | object cache for WordPress |
+| FTP | access to the website files (port `2000`) |
+| Adminer | database administration |
 
 
 ## Usage
@@ -80,6 +81,7 @@ make fclean
 | Website | `https://<DOMAIN_NAME>` |
 | Admin panel | `https://<DOMAIN_NAME>/wp-admin` |
 | FTP (bonus) | `ftp://<DOMAIN_NAME>:2000` |
+| Adminer (bonus) | `https://<DOMAIN_NAME>/adminer/` |
 
 The site is only served over HTTPS. The browser shows a warning because the certificate is self-signed: accept it to continue.
 
@@ -97,8 +99,11 @@ The site is only served over HTTPS. The browser shows a warning because the cert
 | MariaDB root | `root` | `secrets/mariadb_root_pass.txt` |
 | Redis (bonus) | `default` | `secrets/redis_pass.txt` |
 | FTP (bonus) | `FTP_USER_NAME` in `srcs/.env` | `secrets/ftp_user_pass.txt` |
+| Adminer (bonus) | `ADMINER_USER_NAME` in `srcs/.env` | `secrets/adminer_user_pass.txt` |
 
 MariaDB root can only connect from inside the `mariadb` container.
+
+Adminer first asks for this account (HTTP authentication), then for the MariaDB user account (server `mariadb`).
 
 
 ### Update
