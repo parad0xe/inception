@@ -91,6 +91,27 @@ services:
       - www
       - backend
 
+  adminer:
+    build:
+      context: requirements/adminer
+    image: adminer:inception-1.0.0
+    container_name: adminer
+    profiles:
+      - bonus
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - www
+      - backend
+
   nginx:
     build:
       context: requirements/nginx
@@ -101,8 +122,15 @@ services:
     depends_on:
       wordpress:
         condition: service_healthy
+      adminer:
+        condition: service_healthy
+        required: false
     environment:
       DOMAIN_NAME: ${DOMAIN_NAME}
+      ADMINER_USER_NAME: ${ADMINER_USER_NAME}
+      ADMINER_HOST: "adminer"
+    secrets:
+      - adminer_user_pass
     ports:
       - "443:443"
     volumes:
@@ -175,3 +203,5 @@ secrets:
     file: ../secrets/redis_pass.txt
   ftp_user_pass:
     file: ../secrets/ftp_user_pass.txt
+  adminer_user_pass:
+    file: ../secrets/adminer_user_pass.txt

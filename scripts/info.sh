@@ -56,12 +56,21 @@ show_services() {
 show_connectivity() {
 	section "connectivity"
 	reach nginx wordpress 9000
+	if is_active adminer; then
+		reach nginx adminer 9000
+	fi
+
 	reach wordpress mariadb 3306
 	if is_active redis; then
 		reach wordpress redis 6379
 	fi
+
 	if is_active ftp; then
 		reach ftp 127.0.0.1 2000
+	fi
+
+	if is_active adminer; then
+		reach adminer mariadb 3306
 	fi
 }
 
