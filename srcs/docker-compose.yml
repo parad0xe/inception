@@ -179,6 +179,25 @@ services:
     networks:
       - www
 
+  ftshump:
+    build:
+      context: requirements/ftshump
+      additional_contexts:
+        shared: shared
+    image: ftshump:inception-1.0.0
+    container_name: ftshump
+    profiles:
+      - bonus
+    environment:
+      SSH_USER_NAME: ${SSH_USER_NAME}
+    secrets:
+      - ssh_user_pass
+    ports:
+      - "4242:4242"
+    restart: unless-stopped
+    networks:
+      - ftshump
+
 volumes:
   mariadb_data:
     driver: local
@@ -195,6 +214,8 @@ volumes:
 
 networks:
   www:
+    driver: bridge
+  ftshump:
     driver: bridge
   ftp:
     driver: bridge
@@ -217,3 +238,5 @@ secrets:
     file: ../secrets/ftp_user_pass.txt
   adminer_user_pass:
     file: ../secrets/adminer_user_pass.txt
+  ssh_user_pass:
+    file: ../secrets/ssh_user_pass.txt

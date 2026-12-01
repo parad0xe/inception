@@ -2,7 +2,6 @@
 
 This document explains how the project is built and how to work on it. For daily use, see [USER_DOC.md](USER_DOC.md).
 
-
 ## Table of contents
 
 - [Requirements](#requirements)
@@ -13,18 +12,15 @@ This document explains how the project is built and how to work on it. For daily
 - [Containers](#containers)
 - [Data](#data)
 
-
 ## Requirements
 
 - Docker with the Compose plugin (`docker compose`)
 - `make`
 - `openssl` (required to generate the secrets)
 
-
 ## Setup
 
 Follow the [Configuration](README.md#configuration) steps of the README. This section details the values they create.
-
 
 ### Variables
 
@@ -41,11 +37,11 @@ Follow the [Configuration](README.md#configuration) steps of the README. This se
 | `WWW_UID` | WordPress (build), FTP | UID and GID of the account that owns the website files |
 | `FTP_USER_NAME` | FTP | FTP account username |
 | `ADMINER_USER_NAME` | NGINX | Adminer HTTP authentication username |
+| `SSH_USER_NAME` | ft_shmup | SSH account username |
 
 `MARIADB_DATABASE` and `MARIADB_USER_NAME` only accept letters, digits and `_`.
 
 Choose a `WWW_UID` outside 100-999 (Alpine system accounts) and different from your host UID.
-
 
 ### Secrets
 
@@ -58,13 +54,13 @@ Choose a `WWW_UID` outside 100-999 (Alpine system accounts) and different from y
 | `secrets/redis_pass.txt` | Redis, WordPress |
 | `secrets/ftp_user_pass.txt` | FTP |
 | `secrets/adminer_user_pass.txt` | NGINX |
+| `secrets/ssh_user_pass.txt` | ft_shmup |
 
 WordPress always receives `redis_pass`. The file is required even without the bonus.
 
 NGINX always receives `adminer_user_pass`. The file is required even without the bonus.
 
 Each file is mounted in `/run/secrets/<name>`, without the `.txt` extension. An entrypoint stops if a secret or a variable is missing or empty.
-
 
 ## Structure
 
@@ -85,7 +81,6 @@ Each file is mounted in `/run/secrets/<name>`, without the `.txt` extension. An 
             ├── conf/       # service configuration files
             └── scripts/    # entrypoint, and healthcheck when needed
 ```
-
 
 ## Build
 
@@ -121,14 +116,14 @@ The Adminer image pins its version with build arguments:
 
 Changing the version requires the checksum of the new file.
 
-`srcs/shared` is an additional build context. A change to `helpers.sh` rebuilds all the images.
+The ft_shmup image clones and compiles the game from its repository. Docker caches this step: rebuild with `--no-cache` to get the latest version.
 
+`srcs/shared` is an additional build context. A change to `helpers.sh` rebuilds all the images.
 
 ### Adding a bonus service
 
 1. Declare the service with `profiles: [bonus]` in `docker-compose.yml`
 2. Add its data directory to `BONUS_VOLUMES` in the `Makefile`, if it has a volume
-
 
 ## Startup
 
@@ -143,11 +138,11 @@ Services start in order, each one waiting for the previous one to be healthy: Ma
 | FTP | None |
 | Adminer | php-fpm listens on port `9000` |
 | Static site | None |
+| ft_shmup | None |
 
 Each entrypoint ends with `exec`. The service runs as PID 1, except FTP and the static site: they run under `docker-init` (`init: true`), because vsftpd and `httpd` ignore `SIGTERM` as PID 1.
 
 `.db_installed` and `.wp_deployed` prevent a second initialization. If a data directory is not empty but has no marker, the entrypoint stops. Run `make fclean` to start from a clean state.
-
 
 ### MariaDB
 
@@ -155,7 +150,6 @@ Each entrypoint ends with `exec`. The service runs as PID 1, except FTP and the 
 2. Initializes the data directory with `mariadb-install-db` if `.db_installed` is missing
 3. Creates the database and the user, and applies the passwords. This step runs at every start
 4. Starts `mariadbd`
-
 
 ### WordPress
 
@@ -170,7 +164,6 @@ Each entrypoint ends with `exec`. The service runs as PID 1, except FTP and the 
 
 Steps 3 to 7 run as `wordpress` with `su-exec`.
 
-
 ### NGINX
 
 1. Generates a self-signed certificate if missing
@@ -178,13 +171,11 @@ Steps 3 to 7 run as `wordpress` with `su-exec`.
 3. Writes `DOMAIN_NAME` into the server configuration
 4. Starts NGINX
 
-
 ### Redis
 
 1. Reads the secrets
 2. Generates the configuration from the template and the secrets. This step runs at every start
 3. Starts `redis-server`
-
 
 ### FTP
 
@@ -198,13 +189,11 @@ Steps 2 to 4 run at every start.
 
 Passive transfers use the ports `19100` to `19110`, published with the command port `2000`.
 
-
 ### Adminer
 
 1. Starts php-fpm
 
 NGINX sends every request under `/adminer/` to `/var/www/html/adminer.php` in the `adminer` container.
-
 
 ### Static site
 
@@ -212,6 +201,14 @@ NGINX sends every request under `/adminer/` to `/var/www/html/adminer.php` in th
 
 NGINX forwards `/site/<path>` to the `site` container as `/<path>`.
 
+### ft_shmup
+
+1. Reads the secret and the variable
+2. Looks up the account that has UID `1000`: creates it if it does not exist, recreates it if its name is not `SSH_USER_NAME`
+3. Applies the password
+4. Starts sshd
+
+Steps 2 and 3 run at every start.
 
 ## Containers
 
@@ -244,7 +241,6 @@ Connect to Redis (the password is read from the secret, not passed on the comman
 ```bash
 docker exec -it redis sh -c 'REDISCLI_AUTH=$(cat /run/secrets/redis_pass) redis-cli'
 ```
-
 
 ## Data
 

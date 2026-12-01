@@ -69,6 +69,10 @@ show_connectivity() {
 		reach ftp 127.0.0.1 2000
 	fi
 
+	if is_active ftshump; then
+		reach ftshump 127.0.0.1 4242
+	fi
+
 	if is_active adminer; then
 		reach adminer mariadb 3306
 	fi
