@@ -21,7 +21,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
-      start_period: 30s
+      start_period: 180s
     restart: unless-stopped
     networks:
       - backend
@@ -42,7 +42,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
-      start_period: 30s
+      start_period: 180s
     restart: unless-stopped
     networks:
       - backend
@@ -85,7 +85,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
-      start_period: 30s
+      start_period: 180s
     restart: unless-stopped
     networks:
       - www
@@ -106,7 +106,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
-      start_period: 30s
+      start_period: 180s
     restart: unless-stopped
     networks:
       - www
